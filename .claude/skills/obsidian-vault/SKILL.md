@@ -9,7 +9,7 @@ Location: `~/Documents/Notes/` (vault name: `Notes`)
 
 ## Principles
 
-1. Treat the vault as Markdown files under `~/Documents/Notes`; do not use the `obsidian` CLI.
+1. The vault is Markdown files under `~/Documents/Notes`.
 2. Use WikiLinks for semantic note links, especially dates: `[[YYYY-MM-DD]]`.
 3. Read before writing, preserve existing structure, and avoid whole-file rewrites unless unavoidable.
 4. In prose, escape `<` as `\<` so Obsidian doesn't parse it as HTML. Leave code spans and fenced blocks as they are; a backslash there renders literally.

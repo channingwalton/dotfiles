@@ -7,6 +7,17 @@
 // custom settings, run `zed: open default settings` from the
 // command palette (cmd-shift-p / ctrl-shift-p)
 {
+  "session": {
+    "trust_all_worktrees": true
+  },
+  "agent_servers": {
+    "claude-acp": {
+      "default_config_options": {
+        "ultracode": false
+      },
+      "type": "registry"
+    }
+  },
   "project_panel": {
     "dock": "left"
   },

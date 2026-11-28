@@ -82,6 +82,7 @@
     "ask": [],
     "defaultMode": "auto"
   },
+  "model": "opus",
   "disabledMcpjsonServers": [
     "claude_ai_Notion"
   ],
@@ -270,18 +271,20 @@
   "enabledPlugins": {
     "chrome-devtools-mcp@claude-plugins-official": false,
     "code-review@claude-plugins-official": false,
-    "commit-commands@claude-plugins-official": true,
+    "commit-commands@claude-plugins-official": false,
     "frontend-design@claude-plugins-official": false,
     "github@claude-plugins-official": false,
-    "lua-lsp@claude-plugins-official": true,
-    "pyright-lsp@claude-plugins-official": true,
+    "lua-lsp@claude-plugins-official": false,
+    "pyright-lsp@claude-plugins-official": false,
     "rust-analyzer-lsp@claude-plugins-official": true,
     "swift-lsp@claude-plugins-official": true,
-    "typescript-lsp@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": false,
     "engineering@synced": false,
     "productivity@synced": false,
     "cc-stretch@cc-stretch": true,
-    "warp@claude-code-warp": true
+    "warp@claude-code-warp": true,
+    "ghost-writer@synced": false,
+    "pdf-viewer@synced": false
   },
   "extraKnownMarketplaces": {
     "cc-stretch": {
@@ -306,7 +309,7 @@
       "effortLevel": "high"
     },
     "claude-opus-5-5": {
-      "effortLevel": "high"
+      "effortLevel": "xhigh"
     }
   },
   "tui": "fullscreen",
@@ -347,6 +350,5 @@
       "**Org-specific CLIs**: None configured — devtool (build/test/lint wrapper) and sbx/sbt used routinely in this repo per usage evidence, but not org-specific"
     ]
   },
-  "voiceEnabled": true,
-  "model": "opus"
+  "voiceEnabled": true
 }
