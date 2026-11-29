@@ -109,8 +109,6 @@ command -v mise >/dev/null && eval "$(mise activate zsh)"
 # Prefer personal bin (contains codex symlink to Codex.app) over mise shims
 export PATH="${MY_BIN}:$PATH"
 
-export RETROSPECTIVE_LEDGER=~/dev/retro-ledger.md
-
 # edit-command-buffer
 export VISUAL=nvim
 autoload -Uz edit-command-line
