@@ -1,118 +1,128 @@
 {
-  "hooks" : {
-    "PermissionRequest" : [
+  "hooks": {
+    "PermissionRequest": [
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
-            "timeout" : 10,
-            "type" : "command"
+            "command": "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
+            "timeout": 10,
+            "type": "command"
           }
         ]
       }
     ],
-    "PostToolUse" : [
+    "PostToolUse": [
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "atuin hook codex",
-            "type" : "command"
+            "command": "atuin hook codex",
+            "type": "command"
           }
         ],
-        "matcher" : "^Bash$"
+        "matcher": "^Bash$"
       },
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
-            "timeout" : 10,
-            "type" : "command"
+            "command": "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
+            "timeout": 10,
+            "type": "command"
           }
         ]
       }
     ],
-    "PostToolUseFailure" : [
+    "PostToolUseFailure": [
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "atuin hook codex",
-            "type" : "command"
+            "command": "atuin hook codex",
+            "type": "command"
           }
         ],
-        "matcher" : "^Bash$"
+        "matcher": "^Bash$"
       }
     ],
-    "PreToolUse" : [
+    "PreToolUse": [
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "atuin hook codex",
-            "type" : "command"
+            "command": "atuin hook codex",
+            "type": "command"
           }
         ],
-        "matcher" : "^Bash$"
+        "matcher": "^Bash$"
       },
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
-            "timeout" : 10,
-            "type" : "command"
+            "command": "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
+            "timeout": 10,
+            "type": "command"
           }
         ]
       }
     ],
-    "SessionStart" : [
+    "SessionStart": [
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
-            "timeout" : 10,
-            "type" : "command"
+            "command": "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/bin/sh -c 'rex __internal session-start --agent codex 2>/dev/null || true'",
+            "timeout": 5,
+            "statusMessage": "Loading Rex terminal context"
           }
         ]
       }
     ],
-    "Stop" : [
+    "Stop": [
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
-            "timeout" : 10,
-            "type" : "command"
+            "command": "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
+            "timeout": 10,
+            "type": "command"
           }
         ]
       }
     ],
-    "SubagentStart" : [
+    "SubagentStart": [
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
-            "timeout" : 10,
-            "type" : "command"
+            "command": "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
+            "timeout": 10,
+            "type": "command"
           }
         ]
       }
     ],
-    "SubagentStop" : [
+    "SubagentStop": [
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
-            "timeout" : 10,
-            "type" : "command"
+            "command": "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
+            "timeout": 10,
+            "type": "command"
           }
         ]
       }
     ],
-    "UserPromptSubmit" : [
+    "UserPromptSubmit": [
       {
-        "hooks" : [
+        "hooks": [
           {
-            "command" : "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
-            "timeout" : 10,
-            "type" : "command"
+            "command": "if [ -f '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -r '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ] && [ -x '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh' ]; then \/bin\/sh '\/Users\/channing\/.orca\/agent-hooks\/codex-hook.sh'; else { command -p cat 2>\/dev\/null || cat; } >\/dev\/null 2>&1 || :; fi",
+            "timeout": 10,
+            "type": "command"
           }
         ]
       }
