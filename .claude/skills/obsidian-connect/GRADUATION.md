@@ -19,7 +19,7 @@ One line per suspect: fired signals (definition-style stub, links resolving outs
 
 **To graduate an approved Topic:**
 - Distil it into an atomic, concept-oriented note in your own words (drop project-specific incidental detail, or split it out — keep the project-specific part as a project Topic that links the new general note).
-- Move it to the domain folder (`git mv` if the vault is a git repo). Preserve its basename, update affected path-qualified incoming links and source-relative outgoing links, and leave no stub behind. Notes that name it in `topics:` keep resolving, because resolution is by basename.
+- Move it to the domain folder with `obsidian move path="<current path>" to="<Domain>/"`, not `git mv` or `mv`, so that Obsidian keeps its basename and updates the incoming links. Leave no stub behind. Notes that name it in `topics:` keep resolving, because resolution is by basename.
 - Re-point the parent link from `[[Topics]]`/`[[<Project>]]` to `[[<Domain>]]`, drop the `project:` frontmatter binding, and add a `Used in [[<Project>]]` line so the project relationship stays explicit.
 - Ensure the note links `[[<Domain>]]`; a Dataview-backed MOC then surfaces it automatically. If the domain hub is a hand-maintained list, add the note to it.
-- Verify file targets with `linkcheck` (step 8) and inspect any ambiguous or heading/block links affected by the move.
+- Verify file targets with `obsidian unresolved` across the whole vault (step 8). This also finds outgoing links in the moved note that the move broke. Inspect any ambiguous or heading/block links affected by the move.

@@ -3,14 +3,13 @@
 Topic helpers for an Obsidian project with Topics/, Tasks/ and Events/ sub-folders.
 Tasks and Events attach to Topics through the `topics:` frontmatter list.
 
-Read commands (audit, clusters, linkcheck, crosscut) only print findings. The one
+Read commands (audit, clusters, crosscut) only print findings. The one
 write command (backlink) is dry-run by default and needs --apply to touch files.
 
 Usage:
   python3 topic_tools.py audit     --project DIR
   python3 topic_tools.py clusters  --project DIR [--keywords map.json] [--min 4]
   python3 topic_tools.py backlink  --project DIR --map "Topic=regex" [...] [--exclude file] [--apply]
-  python3 topic_tools.py linkcheck --project DIR [--vault VAULT_DIR]
   python3 topic_tools.py crosscut  --project DIR [--max-words 40]
 
 DIR is a project folder, e.g. ~/Documents/Notes/Projects/TXPLabs
@@ -346,51 +345,11 @@ def cmd_crosscut(args):
     print("\nGraduation is a human decision — this command only detects; "
           "see GRADUATION.md and [[Topic graduation]].")
 
-# ---------------------------------------------------------------- linkcheck
-def cmd_linkcheck(args):
-    proj, _, _, _ = dirs(args)
-    proj = os.path.abspath(proj)
-    root = os.path.abspath(os.path.expanduser(args.vault)) if args.vault else proj
-    for directory in (proj, root):
-        if not os.path.isdir(directory):
-            raise SystemExit(f"not a directory: {directory}")
-    paths, targets = set(), set()
-    for f in glob.glob(os.path.join(root, '**', '*'), recursive=True):
-        if not os.path.isfile(f):
-            continue
-        paths.add(os.path.normpath(f).lower())
-        relative = os.path.relpath(f, root).replace(os.sep, '/').lower()
-        variants = [relative]
-        if relative.endswith('.md'):
-            variants.append(relative[:-3])
-            targets.update(a.lower() for a in frontmatter_aliases(read(f)))
-        for variant in variants:
-            parts = variant.split('/')
-            targets.update('/'.join(parts[i:]) for i in range(len(parts)))
-    broken = Counter()
-    for f in md_files(proj):
-        for raw in LINK.findall(read(f)):
-            target = raw.replace(r'\|', '|').split('|')[0].split('#')[0].strip().lower()
-            if not target:
-                continue
-            relative = target.startswith(('./', '../'))
-            if not relative and target in targets:
-                continue
-            candidate = os.path.normpath(os.path.join(os.path.dirname(f), target)).lower()
-            if candidate not in paths and candidate + '.md' not in paths:
-                broken[target] += 1
-    print(f"File targets from {proj}, resolved against {root}")
-    if not args.vault:
-        print("Project-only resolution; pass --vault to include external targets.")
-    print(f"{len(broken)} unresolved file target(s)")
-    for target, count in broken.most_common():
-        print(f"  {count:4}  {target}")
-
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
-    for name in ('audit', 'clusters', 'backlink', 'linkcheck', 'crosscut'):
+    for name in ('audit', 'clusters', 'backlink', 'crosscut'):
         s = sub.add_parser(name)
         s.add_argument('--project', required=True)
         if name == 'clusters':
@@ -398,13 +357,10 @@ def main():
         if name == 'backlink':
             s.add_argument('--map', action='append', default=[], required=True)
             s.add_argument('--exclude'); s.add_argument('--apply', action='store_true')
-        if name == 'linkcheck':
-            s.add_argument('--vault', help='Vault root for file-target resolution; defaults to project')
         if name == 'crosscut':
             s.add_argument('--max-words', type=int, default=40)
     args = ap.parse_args()
-    {'audit': cmd_audit, 'clusters': cmd_clusters, 'backlink': cmd_backlink,
-     'linkcheck': cmd_linkcheck, 'crosscut': cmd_crosscut}[args.cmd](args)
+    {'audit': cmd_audit, 'clusters': cmd_clusters, 'backlink': cmd_backlink, 'crosscut': cmd_crosscut}[args.cmd](args)
 
 if __name__ == '__main__':
     main()

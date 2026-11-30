@@ -73,8 +73,13 @@ REMINDER = (
     "4. An absence, coverage or comparison claim (\"no other caller\", \"all "
     "checked\", \"better than X\") names the search scope or the baseline it "
     "was measured against.\n"
+    "5. A call that changes state beyond its text — a rename, delete, close, "
+    "merge or status change — names the doc or dry run that shows what else "
+    "it changes: open pull requests, refs, linked tickets, automations. \"No "
+    "text claim\" does not pass this item.\n"
     "This has produced inverted security guidance, a wrong version and "
-    "procedure, and two retracted claims in shared artefacts."
+    "procedure, two retracted claims in shared artefacts, and a pull request "
+    "closed by a branch rename."
 )
 
 HELD = (
