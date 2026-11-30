@@ -1,2 +1,0 @@
-editor = "vim"
-extras = ["txt", "csv", "rs", "java", "json", "yaml"]

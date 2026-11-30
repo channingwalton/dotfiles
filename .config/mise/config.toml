@@ -1,7 +1,7 @@
 [tools]
-node   = "26.13.1"
-ruby   = "4.0.10"
-java   = "latest"
+node = "26.13.1"
+ruby = "4.0.10"
+java = "latest"
 python = "3.15"
 rust = "latest"
 "npm:@earendil-works/pi-coding-agent" = "latest"
@@ -12,6 +12,4 @@ gradle = "latest"
 [settings]
 idiomatic_version_file_enable_tools = ["node", "ruby", "python"]
 disable_tools = ["bundler"]
-# Skip releases younger than 3 days, so `mise upgrade --bump` misses freshly
-# published malicious versions before they are pulled
-minimum_release_age = "3d"
+minimum_release_age = "24h"
