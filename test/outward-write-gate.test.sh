@@ -63,6 +63,23 @@ expect() {
   fi
 }
 
+# A state-changing call is held with the side-effect item in its reason
+# (c268f97c: a head-branch rename closed an open pull request).
+expect_side_effect_item() {
+  local state reason
+  state=$(mktemp -d "$STATES/s.XXXXXX")
+  reason=$(printf '%s' '{"tool_name": "Bash", "tool_input": {"command": "gh api -X POST repos/o/r/branches/old/rename -f new_name=new", "description": "Rename the branch"}, "session_id": "s1"}' |
+    OUTWARD_GATE_STATE="$state" python3 "$HOOK" |
+    python3 -c 'import json, sys; print(json.load(sys.stdin)["hookSpecificOutput"]["permissionDecisionReason"])')
+  if [[ $reason == *'5. A call that changes state beyond its text'* && $reason == *'"No text claim" does not pass this item.'* ]]; then
+    PASS=$((PASS + 1))
+  else
+    printf 'FAIL side-effect item missing from the hold reason\n'
+    FAIL=$((FAIL + 1))
+  fi
+}
+expect_side_effect_item
+
 # A revised call is a new call: held again before it can go through.
 expect_revision_held() {
   local state first second
