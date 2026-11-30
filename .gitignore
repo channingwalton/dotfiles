@@ -101,6 +101,7 @@
 !/.config/nvim/
 !/.config/pgcli/
 !/.config/ranger/
+!/.config/rex/
 !/.config/superfile/
 !/.config/wtf/
 !/.config/yazi/
