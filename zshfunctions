@@ -72,9 +72,6 @@ function updates {
   _updates_heading Coursier
   _updates_try cs update
 
-  _updates_heading leaf
-  _updates_try leaf --update
-
 # Updates with: cargo install cargo-update
   _updates_heading Cargo
   _updates_try cargo install-update -a --locked

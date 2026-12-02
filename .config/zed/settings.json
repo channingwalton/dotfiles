@@ -7,6 +7,7 @@
 // custom settings, run `zed: open default settings` from the
 // command palette (cmd-shift-p / ctrl-shift-p)
 {
+  "buffer_line_height": "standard",
   "session": {
     "trust_all_worktrees": true
   },
@@ -72,11 +73,7 @@
   },
   "ui_font_size": 14.0,
   "buffer_font_size": 12.0,
-  "theme": {
-    "mode": "system",
-    "light": "Tokyo Night",
-    "dark": "Tokyo Night"
-  },
+  "theme": "One Dark",
   "languages": {
     "Kotlin": {
       "language_servers": ["kotlin-lsp"]
