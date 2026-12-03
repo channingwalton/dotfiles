@@ -292,7 +292,8 @@
     "cc-stretch@cc-stretch": true,
     "warp@claude-code-warp": true,
     "ghost-writer@synced": false,
-    "pdf-viewer@synced": false
+    "pdf-viewer@synced": false,
+    "quint@quint": true
   },
   "extraKnownMarketplaces": {
     "cc-stretch": {
@@ -306,6 +307,12 @@
       "source": {
         "source": "github",
         "repo": "warpdotdev/claude-code-warp"
+      }
+    },
+    "quint": {
+      "source": {
+        "source": "github",
+        "repo": "quint-co/quint"
       }
     }
   },

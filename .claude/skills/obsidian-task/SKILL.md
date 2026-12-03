@@ -35,16 +35,24 @@ Write only when the user asks for a change. Write directly when the content deri
 
 **Decision Log** — newest first, append-only, one decision per entry, each with a **Why**. Ask if the Why is missing. Never edit or delete prior entries.
 
+End each **Why** and **Rejected** with its provenance tag, so a later session can tell a checked reason from a claim:
+
+- `(checked: <the check and its result>)`: a command and its output, or code at file:line.
+- `(source: <who or what said it, and when>)`: the user, a ticket, a reviewer, a document.
+- `(inference)`: no check ran.
+
+The outward-write gate hook holds an untagged reason once.
+
 ```
-- **[[YYYY-MM-DD]]** — <what changed>. **Why:** <reason>.
+- **[[YYYY-MM-DD]]** — <what changed>. **Why:** <reason> (<tag>).
 ```
 
 With several facets, use sub-bullets rather than one run-on line:
 
 ```
 - **[[YYYY-MM-DD]]** — <what changed>.
-  - **Why:** <reason>
-  - **Rejected:** <alternative considered, one-line why-not>
+  - **Why:** <reason> (<tag>)
+  - **Rejected:** <alternative considered, one-line why-not> (<tag>)
   - **Watch:** <risk to keep an eye on> (only if there is one)
 ```
 

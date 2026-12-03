@@ -15,6 +15,7 @@ memory files rather than a vault note).
 
 Also holds an Edit or Write that adds a **Why:** or **Rejected:** reason to a
 vault task note: a later session reads the Decision Log as established fact.
+A reason tagged (checked: …), (source: …) or (inference) is not held.
 Targets failure class: assert-before-check/unverified-claim-into-durable-note
 Retro 2026-10-30. The obsidian-task rule for this leaked for three windows.
 """
@@ -25,6 +26,7 @@ import re
 import shlex
 import sys
 import time
+from collections import Counter
 
 MCP_WRITE = re.compile(
     r"(addCommentToJiraIssue|editJiraIssue|createJiraIssue|addWorklogToJiraIssue"
@@ -93,7 +95,12 @@ HELD = (
 
 NOTE_TOOLS = ("Edit", "Write", "MultiEdit")
 TASK_NOTE = re.compile(r"/Documents/Notes/(?:.*/)?Tasks/[^/]+\.md$")
-REASON = re.compile(r"\*\*(?:Why|Rejected):\*\*")
+# One reason: from its marker to the next marker or the end of the line.
+REASON = re.compile(r"\*\*(?:Why|Rejected):\*\*(.*?)(?=\*\*(?:Why|Rejected):\*\*|$)", re.MULTILINE)
+# A reason that names its provenance is not held: the tag stays in the note,
+# where a later session reads it. Added after the hold fired on every Decision
+# Log write, tagged or not (2026-12-03).
+SOURCE_TAG = re.compile(r"\((?:checked|source):\s*[^\s)]|\(inference\)", re.IGNORECASE)
 
 NOTE_REMINDER = (
     "Decision Log reason — a later session reads it as established fact, and "
@@ -105,6 +112,9 @@ NOTE_REMINDER = (
     "source's claim until you check it. Name the source.\n"
     "3. A reason no wider than its check: \"no alert exists\" needs a search "
     "of every alert source, not one class.\n"
+    "4. Tag each reason with its provenance: (checked: <the check and its "
+    "result>), (source: <who or what said it, and when>) or (inference). A "
+    "reason with a tag is not held.\n"
     "Unchecked reasons have stood in task notes as the basis of decisions."
 )
 
@@ -321,8 +331,21 @@ def bash_writes(command):
     return False
 
 
+def reasons(text):
+    return Counter(reason.strip() for reason in REASON.findall(text or ""))
+
+
+def adds_unsourced_reason(before, after):
+    """Whether `after` has more reasons than `before`, and a reason that is
+    new in `after` has no source tag."""
+    old, new = reasons(before), reasons(after)
+    if sum(new.values()) <= sum(old.values()):
+        return False
+    return any(not SOURCE_TAG.search(reason) for reason in new - old)
+
+
 def adds_reason(tool_input):
-    """Whether an Edit, MultiEdit or Write adds a reason line to a task note."""
+    """Whether an Edit, MultiEdit or Write adds an untagged reason to a task note."""
     path = tool_input.get("file_path") or ""
     if not TASK_NOTE.search(path):
         return False
@@ -332,11 +355,10 @@ def adds_reason(tool_input):
                 before = note.read()
         except OSError:
             before = ""
-        return len(REASON.findall(tool_input["content"] or "")) > len(REASON.findall(before))
+        return adds_unsourced_reason(before, tool_input["content"])
     edits = tool_input.get("edits") or [tool_input]
     return any(
-        len(REASON.findall(e.get("new_string") or ""))
-        > len(REASON.findall(e.get("old_string") or ""))
+        adds_unsourced_reason(e.get("old_string"), e.get("new_string"))
         for e in edits
     )
 

@@ -318,6 +318,45 @@
           }
         }
       ]
+    },
+    "SubQ": {
+      "name": "SubQ",
+      "baseUrl": "https://api.subq.ai/v1",
+      "api": "openai-completions",
+      "apiKey": "!security find-generic-password -w -s subq-api-key",
+      "compat": {
+        "supportsDeveloperRole": false,
+        "supportsReasoningEffort": true,
+        "thinkingFormat": "openai",
+        "maxTokensField": "max_tokens"
+      },
+      "models": [
+        {
+          "id": "subq-savant-latest",
+          "name": "SubQ Savant",
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null,
+            "low": "low",
+            "medium": null,
+            "high": "high",
+            "max": "max"
+          },
+          "input": [
+            "text",
+            "image"
+          ],
+          "contextWindow": 4000000,
+          "maxTokens": 128000,
+          "cost": {
+            "input": 0.1,
+            "output": 0.5,
+            "cacheRead": 0.01,
+            "cacheWrite": 0
+          }
+        }
+      ]
     }
   }
 }

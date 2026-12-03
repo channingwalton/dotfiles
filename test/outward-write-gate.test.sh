@@ -475,6 +475,21 @@ expect_note none Write "{\"file_path\": \"$EXISTING\", \"content\": \"- kept A. 
 expect_note none Edit "{\"file_path\": \"/Users/x/Documents/Notes/Projects/P/P.md\", \"old_string\": \"x\", \"new_string\": \"**Why:** y\"}"
 expect_note none Edit "{\"file_path\": \"/Users/x/dev/repo/Tasks/plan.md\", \"old_string\": \"x\", \"new_string\": \"**Why:** y\"}"
 expect_note none Edit "{\"file_path\": \"/Users/x/dev/repo/src/main.rs\", \"old_string\": \"x\", \"new_string\": \"// **Why:** y\"}"
+
+# --- A reason with a source tag is not held ---
+expect_note none Edit "{\"file_path\": \"$TASK\", \"old_string\": \"a\", \"new_string\": \"a\\n- **[[2026-12-03]]** — use X. **Why:** Y (checked: rg foo src/ found 0 hits).\"}"
+expect_note none Edit "{\"file_path\": \"$TASK\", \"old_string\": \"a\", \"new_string\": \"a\\n  - **Why:** Y (source: Channing, [[2026-12-03]])\\n  - **Rejected:** Z (inference)\"}"
+expect_note none Edit "{\"file_path\": \"$TASK\", \"old_string\": \"a\", \"new_string\": \"a\\n- use X. **Why:** Y (Checked: app.py:12). **Rejected:** Z (source: LABS-1 comment, [[2026-12-01]]).\"}"
+expect_note none MultiEdit "{\"file_path\": \"$TASK\", \"edits\": [{\"old_string\": \"a\", \"new_string\": \"b\"}, {\"old_string\": \"c\", \"new_string\": \"c **Why:** d (inference)\"}]}"
+expect_note none Write "{\"file_path\": \"$EXISTING\", \"content\": \"- kept A. **Why:** B.\\n- added C. **Why:** D (checked: test run, 12 passed).\\n\"}"
+expect_note none Write "{\"file_path\": \"$NEW_NOTE\", \"content\": \"- C. **Why:** D (source: design doc, [[2026-11-20]]).\\n\"}"
+# Each added reason needs its own tag.
+expect_note write Edit "{\"file_path\": \"$TASK\", \"old_string\": \"a\", \"new_string\": \"a\\n  - **Why:** Y (inference)\\n  - **Rejected:** Z, too slow\"}"
+expect_note write Edit "{\"file_path\": \"$TASK\", \"old_string\": \"a\", \"new_string\": \"a\\n- use X. **Why:** Y (checked: app.py:12). **Rejected:** Z.\"}"
+expect_note write Write "{\"file_path\": \"$EXISTING\", \"content\": \"- kept A. **Why:** B (inference).\\n- added C. **Why:** D.\\n\"}"
+# A tag must name its check or source.
+expect_note write Edit "{\"file_path\": \"$TASK\", \"old_string\": \"a\", \"new_string\": \"a **Why:** Y (checked:)\"}"
+expect_note write Edit "{\"file_path\": \"$TASK\", \"old_string\": \"a\", \"new_string\": \"a **Why:** Y (source: )\"}"
 for tool in Edit Write MultiEdit; do
   expect_routed "$tool"
 done
