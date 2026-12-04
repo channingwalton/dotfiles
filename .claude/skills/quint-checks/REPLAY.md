@@ -12,7 +12,8 @@ Phase 4 of the quint-mbt skill. Record random runs of each approved spec, replay
         --max-steps=40 --max-samples=20 --n-traces=20 \
         --out-itf='<folder>/trace_{seq}.itf.json'
       ```
-   3. Remove the creation time from each file with `jq -c 'del(."#meta".description, ."#meta".timestamp)'`. With the fixed seed, a file then changes only when the spec changes.
+   3. Fail on a non-zero exit, and print the output of `quint run`. Quint checks every `invariant` definition while it writes the traces, so a spec that breaks one gives no traces.
+   4. Remove the creation time from each file with `jq -c 'del(."#meta".description, ."#meta".timestamp)'`. With the fixed seed, a file then changes only when the spec changes.
 
    The traces go into the repository with the tests, so the normal test run replays them without Quint.
 2. Write a decoder for the Informal Trace Format (ITF) in the test code, as [ITF format](#itf-format) describes. Use the JSON library of the project, or add one as a test dependency.

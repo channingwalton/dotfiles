@@ -50,11 +50,13 @@ Write `quint/<Component>.qnt` and `quint/<Component>_test.qnt`. Each spec has th
 - State variables that mirror the fields of the code, and state variables for the abstract model.
 - For each operation, a `pure def` guard (`canX`) and a `pure def` update (`applyX`).
 - For each operation, an action that changes the code state and the abstract model together. The `step` action picks an operation and its arguments with `nondet`.
-- Invariants of two kinds:
+- `invariant` definitions of two kinds:
   - Representation invariants: the fields agree with each other.
   - Refinement invariants: the code state, read through an abstraction function, equals the abstract model. Each return value equals the value that the abstract model gives.
-- Witnesses: one for each action, and one for each edge state, such as full, empty, wrap-around, resize and collision.
+- `observation` definitions: one for each action, and one for each edge state, such as full, empty, wrap-around, resize and collision.
 - Scenario tests (`run` definitions) that follow the existing unit tests of the component.
+
+`quint run` checks every `invariant` definition of the main module after every step, and counts the runs that reach each `observation` definition. An instance module that imports the spec with `.*` gets both. Declare an observation that only one instance can reach, such as an overflow that needs a small bound, in the module of that instance.
 
 After each change, run `quint typecheck`, then `quint run`.
 
@@ -70,7 +72,7 @@ A spec is done when:
 
 - it typechecks, and its scenario tests pass,
 - `quint run` finds no violation of an invariant,
-- every witness is reached in more than 0% of the runs (0% shows an action that never fires),
+- every observation is reached in more than 0% of the runs (0% shows an action that never fires),
 - a mutation in the spec makes an invariant fail, and the mutation is reverted.
 
 ## Phase 3: a check script
@@ -79,8 +81,10 @@ Write `quint/check.sh`. Start it with `set -euo pipefail`, and make it `cd` to i
 
 1. Typecheck every spec and every test file.
 2. Run `quint test` on every test file.
-3. Run `quint run` on each instance with `--invariants` and `--witnesses`. Fail if a witness is reached in 0 traces.
-4. Run each instance without the lock. Fail if it finds no violation.
+3. Run `quint run` on each instance, with no invariant flag, so that it checks the `invariant` definitions. Fail if the output has no `Checked invariants:` line, if it counts no observation, or if a line `<name> was observed in 0 trace(s) ...` shows an observation that no run reached. `quint run` exits with 0 for an unreached observation, so read the counts.
+4. Run each instance without the lock with `--invariants` and the invariants that it must break. Fail if it finds no violation.
+
+The script lists only the instances, and the invariants that each counterexample instance must break. The specs declare the rest.
 
 The environment variables `STEPS` (default 30) and `SAMPLES` (default 10000) set the length and the number of runs.
 
@@ -123,7 +127,7 @@ Write `quint/README.md` with these sections:
 
 Give the user:
 
-- a table of the specs, with their invariants and the percentage of runs that reached each witness,
+- a table of the specs, with their invariants and the percentage of runs that reached each observation,
 - the table of mutations from phase 4,
 - the result of the commit check,
 - what the specs do not cover, and what you recommend next.
