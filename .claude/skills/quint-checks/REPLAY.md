@@ -1,29 +1,24 @@
 # Trace replay
 
-Phase 4 of the quint-mbt skill. Record random runs of each approved spec, replay them on the real code, and compare the code with the spec after each step.
+Phase 4 of the quint-checks skill. Record random runs of each spec, replay them on the real code, and compare the code with the spec after each step.
 
 ## Steps
 
-1. Write `quint/generate-traces.sh`. Start it with `set -euo pipefail`, and make it `cd` to its own folder. For each approved component, it does these steps:
-   1. Delete the old trace folder in the test resources of the project, and create it again with `mkdir -p`. The delete removes old traces with higher numbers. `quint run` fails if the folder does not exist.
-   2. Run this command:
-      ```sh
-      quint run <Spec>.qnt --main=<Instance> --mbt --seed=1 \
-        --max-steps=40 --max-samples=20 --n-traces=20 \
-        --out-itf='<folder>/trace_{seq}.itf.json'
-      ```
-   3. Fail on a non-zero exit, and print the output of `quint run`. Quint checks every `invariant` definition while it writes the traces, so a spec that breaks one gives no traces.
-   4. Remove the creation time from each file with `jq -c 'del(."#meta".description, ."#meta".timestamp)'`. With the fixed seed, a file then changes only when the spec changes.
+1. If `quint/generate-traces.sh` exists, keep its lines, and apply the fixes that the user accepted in phase 1. Otherwise, copy `templates/generate-traces.sh` from this skill to `quint/generate-traces.sh`, and set `OUT` to the test resources folder of the project. Add one `generate` line for each new replayed instance:
+   - For a spec with split steps, use the instance with one thread. Each call then ends before the next call starts, so the real code can replay it.
+   - The script fails when an observation is reached in none of the written traces. Give that instance more traces or more steps in its `generate` line until the script passes.
 
    The traces go into the repository with the tests, so the normal test run replays them without Quint.
-2. Write a decoder for the Informal Trace Format (ITF) in the test code, as [ITF format](#itf-format) describes. Use the JSON library of the project, or add one as a test dependency.
-3. Write one replay suite for each component, with one test for each trace file. Each test does these steps:
-   1. Create the real object from state 0.
-   2. For each later state, call the operation that `mbt::actionTaken` names, with the values from `mbt::nondetPicks`.
-   3. Compare the return value with the value that the abstract model gives. For example, a dequeue returns the last value of the history of dequeued values in the spec.
-   4. Read the internal state of the object, and compare it with the code state of the spec. Convert both into the same small value type, so that a failure shows the difference field by field.
-   5. Compare the public queries, such as size, empty, get and contains, with the abstract model.
-   6. Give each assertion a clue: the trace file, the state index and the action.
+2. If the test code has a decoder for the Informal Trace Format (ITF), use it, and add only the functions that the new suites need. Otherwise, write one, as [ITF format](#itf-format) describes. Use the JSON library of the project, or add one as a test dependency.
+3. Write one replay suite for each new component, with one test for each trace file. When replay suites exist, give the new suites names of the same form, so that the build task finds them. Each test does these steps:
+   1. Create the real object from state 0. Read the constants that the test needs from `params` in state 0, not from a copy in the test.
+   2. For each later state, call the operation that `mbt::actionTaken` names, with the values from `mbt::nondetPicks`. For a spec with split steps, call the method at the action that starts the call, and compare its return value at the action that ends the call.
+   3. Compare the return value with the value that the spec gives: the last entry of a call history, or the `impl` field of the most recent call.
+   4. Read the internal state of the object, and compare it with the code state of the spec. Convert both into the same small value type, so that a failure shows the difference field by field. For a spec with split steps, compare only the states where no call is in progress.
+   5. Compare every public query with the abstract model. A query is a public method that returns a value and changes no state, such as `size`, `isEmpty`, `get`, `contains`, `keySet` or `iterator`. Call each query with every argument in the value sets in `params`, and with one argument outside them.
+   6. Call each rejected operation in the states where the spec disables it, for example an enqueue when the spec is full. Check that the call returns the failure value or throws the expected exception, and that the internal state does not change.
+   7. For an immutable component, keep the real objects in a list with the same indices as `versions` in the spec. Call each operation on the version that the pick `i` names. After each step, compare every version with its state in the spec. A change to an old version through a shared array or node then fails the test.
+   8. Give each assertion a clue: the trace file, the state index and the action.
 4. Read private state through reflection, or from a test in the same module, so that the production code stays as it is. If the language allows neither, ask the user.
 5. Run the replay suites. When one fails, find out whether the spec or the code is wrong before you change either.
 6. Test the replay with mutations. For each replayed component:

@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Typechecks, tests and simulates every Quint spec in this folder.
+#
+# 1. Typecheck every .qnt file.
+# 2. Run `quint test` on each module of each *_test.qnt file.
+# 3. Simulate each instance in INSTANCES. `quint run` checks every `invariant`
+#    definition after every step, and counts the traces that reach each
+#    `observation` definition. The run fails when Quint finds a violation,
+#    when no invariant is checked, when no observation is counted, when an
+#    observation is reached in 0 traces, or when a trace ends before STEPS
+#    steps (a deadlock). `quint run` exits with 0 for the last three, so the
+#    script reads its output.
+# 4. Simulate each instance in COUNTEREXAMPLES with only the named invariants.
+#    The run fails when the output has no `[violation]` line. A non-zero exit
+#    is not enough: a wrong invariant or module name also exits with 1.
+#
+# Every spec file (a .qnt file that is not a *_test.qnt file) needs at least
+# one entry in INSTANCES.
+#
+# STEPS (default 30) and SAMPLES (default 10000) set the length and the
+# number of traces.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+STEPS=${STEPS:-30}
+SAMPLES=${SAMPLES:-10000}
+
+# The instances to simulate, as FILE:MODULE.
+INSTANCES=(
+  # Queue.qnt:QueueCap3
+)
+
+# The instances that must break invariants, as FILE:MODULE:INVARIANT[,INVARIANT...].
+COUNTEREXAMPLES=(
+  # Buffer.qnt:BufferUnlocked:ringConsistent,fifo
+)
+
+fail() {
+  echo "FAIL: $*"
+  exit 1
+}
+
+specs=()
+tests=()
+for f in *.qnt; do
+  case $f in
+  *_test.qnt) tests+=("$f") ;;
+  *) specs+=("$f") ;;
+  esac
+done
+
+for f in ${specs[@]+"${specs[@]}"} ${tests[@]+"${tests[@]}"}; do
+  echo "== typecheck $f"
+  quint typecheck "$f"
+done
+
+for f in ${specs[@]+"${specs[@]}"}; do
+  found=false
+  for i in ${INSTANCES[@]+"${INSTANCES[@]}"}; do
+    if [[ ${i%%:*} == "$f" ]]; then found=true; fi
+  done
+  if ! $found; then fail "$f has no entry in INSTANCES"; fi
+done
+
+for f in ${tests[@]+"${tests[@]}"}; do
+  # shellcheck disable=SC2013 # a module name is one word
+  for m in $(sed -n 's/^[[:space:]]*module[[:space:]]\{1,\}\([A-Za-z0-9_]\{1,\}\).*/\1/p' "$f"); do
+    echo "== test $f $m"
+    quint test "$f" --main="$m"
+  done
+done
+
+# simulate FILE MODULE
+simulate() {
+  local file=$1 main=$2 output min
+  echo "== simulate $main"
+  if ! output=$(quint run "$file" --main="$main" --max-steps="$STEPS" --max-samples="$SAMPLES" 2>&1); then
+    echo "$output"
+    fail "$main: quint run failed"
+  fi
+  grep -E '^\[ok\]|^Checked invariants|^Trace length|observed in' <<<"$output" || true
+  if ! grep -q '^Checked invariants:' <<<"$output"; then fail "$main: no invariant was checked"; fi
+  if ! grep -q 'was observed in' <<<"$output"; then fail "$main: no observation was counted"; fi
+  if grep -q 'observed in 0 trace' <<<"$output"; then fail "$main: an observation was not reached"; fi
+  min=$(sed -n 's/^Trace length statistics:.*min=\([0-9]\{1,\}\).*/\1/p' <<<"$output")
+  if [[ -z $min || $min -ne $((STEPS + 1)) ]]; then
+    fail "$main: a trace has ${min:-an unknown number of} states, not $((STEPS + 1)). A step is disabled (a deadlock)."
+  fi
+}
+
+# counterexample FILE MODULE INVARIANTS (comma-separated)
+counterexample() {
+  local file=$1 main=$2 invariants=$3 output
+  echo "== simulate $main (expect a violation of $invariants)"
+  # shellcheck disable=SC2086 # split the invariant names into arguments
+  output=$(quint run "$file" --main="$main" --max-steps="$STEPS" --max-samples="$SAMPLES" \
+    --invariants ${invariants//,/ } 2>&1) || true
+  if ! grep -q '^\[violation\]' <<<"$output"; then
+    echo "$output"
+    fail "$main: expected a violation of $invariants, but found none"
+  fi
+  echo "[ok] Violation found, as expected."
+}
+
+for i in ${INSTANCES[@]+"${INSTANCES[@]}"}; do
+  simulate "${i%%:*}" "${i#*:}"
+done
+
+for c in ${COUNTEREXAMPLES[@]+"${COUNTEREXAMPLES[@]}"}; do
+  IFS=: read -r file main invariants <<<"$c"
+  counterexample "$file" "$main" "$invariants"
+done
+
+echo "All Quint checks passed."
