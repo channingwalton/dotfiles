@@ -31,7 +31,7 @@ The repository can already have Quint checks. Then the work extends them: each p
 
 ## Phase 1: plan
 
-1. List the Quint work that exists: the specs in `quint/`, the two scripts, the ITF decoder, the replay suites, the build tasks and the CI steps. Compare each part with this skill: each script with its template, each spec with phase 2, and each replay suite with REPLAY.md. List each gap, and propose a fix for it.
+1. List the Quint work that exists: the specs in `quint/`, the two scripts, the replay core or the ITF decoder, the replay suites, the build tasks and the CI steps. Compare each part with this skill: each script with its template, each spec with phase 2, and the replay core and each replay suite with REPLAY.md. List each gap, and propose a fix for it.
 2. List each stateful component that has no spec: a data structure, a state machine, a protocol, or a class with a lock. For each one, give:
    - the source file,
    - the fields that hold its state,
@@ -43,6 +43,7 @@ The repository can already have Quint checks. Then the work extends them: each p
 6. If phase 4 is in scope:
    - Replay every component. Leave one out only for a reason that you state, such as a state that a test cannot read.
    - Say how a test can read the private state of an object without a change to the production code: by reflection, or from a test in the same module.
+   - List the test modules whose scenario tests to replay, and ask the user to choose. Each one needs a `lastCall` variable in its spec, because `quint test` records no actions.
 
 Phase 1 is done when the user approves the plan, with the fixes to the existing work that the user accepts.
 
@@ -56,6 +57,7 @@ Write `quint/<Component>.qnt` and `quint/<Component>_test.qnt`. Each spec has th
 - `const` values for sizes and value sets. An instance module gives them small values, for example `module QueueCap3 { import Queue(CAP = 3, VALUES = Set(1, 2, 3)).* }`.
 - State variables that mirror the fields of the code, and state variables for the abstract model.
 - If phase 4 is in scope, a `params` state variable that holds each constant that the replay needs, such as a value set to query. `init` sets it from the constants, and every action keeps it (`params' = params`). A trace holds the state variables but not the constants, so the replay reads the constants from `params`.
+- If the replay reads the scenario traces of the spec, a `lastCall` variable that every action sets, as [The last call](PATTERNS.md#the-last-call) shows.
 - For each operation, a `pure def` guard (`canX`) and a `pure def` update (`applyX`). For each query, a `pure def` that follows the code of the query.
 - For each operation, an action that changes the code state and the abstract model together. The `step` action picks an operation and its arguments with `nondet`.
 - `invariant` definitions of two kinds:
@@ -100,7 +102,7 @@ Phase 3 is done when the script exits with 0 for the existing specs and the new 
 
 Read REPLAY.md and do its steps.
 
-Phase 4 is done when every replay suite passes on the real code, the traces reach every observation, and a mutation in each replayed component makes its replay suite fail. When checks existed before this work, their traces must not change: the seed is fixed, so a changed trace shows an unintended change to an existing spec.
+Phase 4 is done when every replay suite passes on the random traces and the scenario traces, three live runs pass, the traces reach every observation, and a mutation in each replayed component makes its replay suite fail. When checks existed before this work, their traces must not change: the seed is fixed, so a changed trace shows an unintended change to an existing spec. A new `lastCall` variable is the one permitted change: without that variable, each trace must equal its old version.
 
 ## Phase 5: build integration
 
@@ -109,8 +111,9 @@ If the build tool already has these tasks, keep them, and check that the replay-
 - `quintCheck` runs `quint/check.sh`.
 - `quintTraces` runs `quint/generate-traces.sh`.
 - `quintTraceTest` runs `quintTraces`, then only the replay suites.
+- `quintLiveTest` takes the seed from `QUINT_SEED`, or picks a random seed, and prints it. It runs `quint/generate-traces.sh` with `SEED` set to the seed and `OUT` set to a new temporary folder, then runs only the replay suites with `QUINT_TRACES` set to that folder. When it fails, it prints the seed again, with the command that repeats the run.
 
-Add `quintCheck` and `quintTraceTest` to the commit check.
+Add `quintCheck` and `quintTraceTest` to the commit check. Run `quintLiveTest` on demand, outside the commit check, because its traces change on each run.
 
 If CI already has the Quint steps, keep them. Otherwise, in continuous integration (CI), install Quint (`npm install -g @informalsystems/quint`) and `jq`, and add these steps before the normal tests:
 
@@ -127,7 +130,7 @@ Phase 5 is done when the commit check passes, its output shows that the Quint ta
 If `quint/README.md` exists, keep its content, and add the new specs to each section: a row in the table, the new cases in the diagram, and what the new specs do not cover. Otherwise, write `quint/README.md` with these sections:
 
 - How to run the checks, and the tools that they need: Quint 0.35 or later, and `jq` for the traces.
-- How the replay works, with a Mermaid diagram.
+- How the replay works, with a Mermaid diagram: the random traces, the scenario traces, and the live run with `quintLiveTest`. Say how to repeat a failed live run with `QUINT_SEED`.
 - A table with these columns: spec, source file, abstract model, main invariants.
 - What the specs do not cover, for example exceptions, hash functions, the memory model and performance.
 - The update procedure:
@@ -143,5 +146,6 @@ Give the user:
 
 - a table of the specs, with their invariants, and for each observation the percentage of the simulation runs and of the replay traces that reached it,
 - the table of mutations from phase 4,
+- the seed and the result of each live run,
 - the result of the commit check,
 - what the specs do not cover, and what you recommend next.

@@ -109,15 +109,21 @@ module QueueCap3 {
 }
 ```
 
-## A return value
+## The last call
 
-When the call history does not record a return value, record the most recent call. Keep the result from the code state and the result from the abstract model, and compare them in an invariant. The replay reads `impl` as the value that the real call must return.
+Record the most recent call in a `lastCall` variable in two cases:
+
+- The call history does not record a return value. Keep the result from the code state as `impl` and the result from the abstract model as `spec`, and compare them in an invariant. The replay reads `impl` as the value that the real call must return.
+- The replay reads the scenario traces of the spec. `quint test` records no actions, so the replay reads each action and its arguments from `lastCall`. Every action sets it, and so does each helper action in the test file.
+
+Name each variant after its action, with an upper-case first letter. Give its record one field for each argument, with the name of the `nondet` binding that picks it. `init` sets `NoCall`.
 
 ```quint
 type Option[a] = Some(a) | None
 type Call =
   | NoCall
-  | PutCall({ key: int, impl: Option[int], spec: Option[int] })
+  | PutAction({ k: int, v: int, impl: Option[int], spec: Option[int] })
+  | RemoveAction({ k: int, impl: Option[int], spec: Option[int] })
 
 var lastCall: Call
 
@@ -126,16 +132,25 @@ action putAction(k: int, v: int): bool = {
   all {
     table' = r.table,
     model' = model.put(k, v),
-    lastCall' = PutCall({ key: k, impl: r.old, spec: specGet(model, k) }),
+    lastCall' = PutAction({ k: k, v: v, impl: r.old, spec: specGet(model, k) }),
   }
+}
+
+action step = {
+  nondet k = KEYS.oneOf()
+  nondet v = VALUES.oneOf()
+  any { putAction(k, v), removeAction(k) }
 }
 
 invariant resultsAgree: bool =
   match lastCall {
     | NoCall => true
-    | PutCall(c) => c.impl == c.spec
+    | PutAction(c) => c.impl == c.spec
+    | RemoveAction(c) => c.impl == c.spec
   }
 ```
+
+A new `lastCall` variable adds no `nondet` choice, so the random traces keep their actions and their other variables.
 
 ## Constants for the replay
 
