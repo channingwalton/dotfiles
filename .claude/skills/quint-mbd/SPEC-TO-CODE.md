@@ -1,21 +1,17 @@
----
-name: spec-to-code
-description: "Take a requirements doc (docs/NNN.md) from spec to working code: clarify and build the Quint model, write the traces, update the code and the replay driver, and finish with every check green. One human stop, for the clarifying questions."
-disable-model-invocation: true
-argument-hint: docs/NNN.md
----
-
 # Spec to code
 
-Input: a requirements doc, e.g. `docs/002.md` (the argument; if none, take the doc that has no
-spec in `quint/` yet, and say which). Output: the doc's behaviour modelled in Quint, the code
-implementing it, and the commit check green, with the replay proving that code and model agree.
+Input: a requirements doc, e.g. `docs/002.md` (the argument; for the next doc, take the doc that
+has no spec in `quint/` yet, and say which). Output: the doc's behaviour modelled in Quint, the
+code implementing it, and the commit check green, with the replay proving that code and model
+agree.
 
 The spec is the ground truth. The code follows the spec, never the other way round.
 
 ## Rules
 
-- The project already has the Quint checks that the quint-checks skill sets up: `quint/check.sh`,
+The rules in SKILL.md apply. Also:
+
+- The project already has the Quint checks that the setup workflow makes: `quint/check.sh`,
   `quint/generate-traces.sh`, a replay core, one replay suite per spec, and the build tasks
   `quintCheck`, `quintTraces`, `quintTraceTest` and `quintLiveTest`. The build tool can spell
   these names in its own style, such as `just quint-check`. Find them in the build configuration.
@@ -23,12 +19,9 @@ The spec is the ground truth. The code follows the spec, never the other way rou
   project's doctor task if it has one. Run the tools through the build tasks, which find them;
   leave PATH as it is.
 - Run every check through the build tasks: `quintCheck`, `quintTraces`, `quintTraceTest`, the
-  commit check, and the mutation task if the project has one. Check with `quint run`, never
-  `quint verify`.
+  commit check, and the mutation task if the project has one.
 - Existing docs' specs, traces and tests must keep passing. A changed committed trace is fine
   only when this doc's spec change caused it.
-- Use `command cp -f` (not `cp`) and `sed -i ''` (BSD) when scripting file operations.
-- Leave the commit to the user.
 
 ## Stages
 
@@ -45,7 +38,8 @@ The spec is the ground truth. The code follows the spec, never the other way rou
 
 ### 2. Model
 
-Follow the quint-modeling spine and the conventions of the existing specs in `quint/`:
+Follow the quint-modeling spine, the shapes in PATTERNS.md, and the conventions of the existing
+specs in `quint/`:
 - `quint/<name>.qnt`: header comment, `const`s, `var`s, `lastCall` and `params` (every action
   keeps `params`), guarded actions, `step` as `any { ... }` so `mbt::actionTaken` names the leaf
   action, `invariant`s, `observation`s, an instance module with small constants.
@@ -76,7 +70,7 @@ of `quint/generate-traces.sh`).
   the same way. Keep the replay core as it is unless the new spec needs something the core lacks;
   if it does, extend the core generically and keep the existing drivers passing.
 - Read private state the way the existing drivers do: the public API, a test in the same module,
-  or reflection. Change production code only to implement the doc, never to make it testable.
+  or reflection. REPLAY.md describes the replay core and the parts of a driver.
 - The commit check until green.
 
 ### 5. Prove the checks bite
@@ -104,7 +98,7 @@ the root `README.md` if it lists the API. Report:
 
 Stop only for these, with the evidence:
 - The project has no Quint checks (no `quint/check.sh` or no replay core). Stop before stage 1,
-  and recommend `/quint-checks` to set them up.
+  and offer to do the setup workflow (SETUP.md) first.
 - A replay fails and the doc does not say whether the spec or the code is right. Read the doc
   first; if it decides, fix the side that disagrees with it. Never edit the spec to match broken
   code.

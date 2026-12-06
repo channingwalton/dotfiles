@@ -1,6 +1,6 @@
 # Trace replay
 
-Phase 4 of the quint-checks skill. Record runs of each spec, replay them on the real code, and compare the code with the spec after each step.
+Phase 4 of the setup workflow (SETUP.md). Record runs of each spec, replay them on the real code, and compare the code with the spec after each step.
 
 The replay has two parts:
 

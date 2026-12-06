@@ -1,6 +1,6 @@
 # Quint spec patterns
 
-The shapes of phase 2 of the quint-checks skill, in Quint. Copy the shape, not the names. The examples model a circular queue, a buffer with a lock, a binary search tree and an immutable vector.
+The shapes of a spec in Quint, for phase 2 of SETUP.md and stage 2 of SPEC-TO-CODE.md. Copy the shape, not the names. The examples model a circular queue, a buffer with a lock, a binary search tree and an immutable vector.
 
 ## A spec with refinement invariants
 

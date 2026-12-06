@@ -1,10 +1,4 @@
----
-name: quint-checks
-description: Build Quint specs of the stateful components in a repository, check them by simulation, and replay Quint traces on the real code (model-based testing) from the commit check.
-disable-model-invocation: true
----
-
-# Quint specs with trace replay
+# Setup
 
 Build an executable Quint spec for each stateful component in the repository. Then replay random runs of the specs on the real code, so that the build fails when the code and its spec disagree.
 
@@ -14,10 +8,9 @@ The repository can already have Quint checks. Then the work extends them: each p
 
 ## Rules
 
-- Use the quint:quint-modeling skill to build each spec, and the quint:quint-lang skill for syntax and the command-line tool.
-- Check with `quint run`. Exhaustive model checking (`quint verify`) is outside this work.
-- Keep the production code as it is. The only change to it is a mutation (a fault put in on purpose to test a check), and you revert each mutation at once.
-- Leave the commit to the user.
+The rules in SKILL.md apply. Also:
+
+- Keep the production code as it is. This workflow has no requirements doc to implement.
 - Stop once, after phase 1, for approval. After that, do the other phases without a stop, unless something blocks you.
 
 ## Default decisions
