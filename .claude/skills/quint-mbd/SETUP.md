@@ -4,7 +4,7 @@ Build an executable Quint spec for each stateful component in the repository. Th
 
 If the user gave a scope with the command, such as a folder or a list of components, limit the work to that scope. Otherwise, cover the whole repository. If the user asked for specs only, skip phases 4 and 5. If the user asked only to examine the existing checks, do phase 1, report the gaps, and stop.
 
-The repository can already have Quint checks. Then the work extends them: each phase adds to the files that exist, and the existing checks must still pass with the same traces.
+Extend existing checks in place. Preserve their traces wherever the spec and sampling have not changed. Run the acceptance checks through the project's actual build tasks even if the scripts already exist.
 
 ## Rules
 
@@ -36,7 +36,7 @@ The rules in SKILL.md apply. Also:
 6. If phase 4 is in scope:
    - Replay every component. Leave one out only for a reason that you state, such as a state that a test cannot read.
    - Say how a test can read the private state of an object without a change to the production code: by reflection, or from a test in the same module.
-   - List the test modules whose scenario tests to replay, and ask the user to choose. Each one needs a `lastCall` variable in its spec, because `quint test` records no actions.
+   - Identify named scenarios for critical behaviour that random traces can miss, such as a shutdown completing just before a deadline. List these in the plan. Each needs `lastCall` to record actions and arguments for replay. State which guarantees depend on a real integration test or remain model-only.
 
 Phase 1 is done when the user approves the plan, with the fixes to the existing work that the user accepts.
 
@@ -59,9 +59,12 @@ Write `quint/<Component>.qnt` and `quint/<Component>_test.qnt`. Each spec has th
 - `observation` definitions for the branches and the edge states:
   - one for each branch of each operation: each `if` branch, each `match` case, and each loop that runs no times or several times,
   - one for each edge state of each field: for example full, empty, the wrap of each index (each one separately), collision, and each resize up to the largest one that the instance can reach.
+
+  Make each observation false in state 0. For a branch observation, record what the action did and check both a positive case and a near miss that reaches a similar state. Use the [branch observation and sampling patterns](PATTERNS.md#branch-observations-and-weighted-sampling).
 - Scenario tests (`run` definitions) that follow the existing unit tests of the component.
 
 `quint run` checks every `invariant` definition of the main module after every step, and counts the runs that reach each `observation` definition. An instance module that imports the spec with `.*` gets both. Declare an observation that only one instance can reach, such as an overflow that needs a small bound, in the module of that instance.
+Observation definitions replace the Quint plugin’s `--witnesses` checks.
 
 After each change, run `quint typecheck`, then `quint run`.
 
@@ -77,7 +80,7 @@ A spec is done when:
 
 - it typechecks, and its scenario tests pass,
 - `quint run` finds no violation of an invariant,
-- every observation is reached in more than 0% of the runs (0% shows an action that never fires),
+- every observation is false in state 0, and is reached in more than 0% of the runs (0% shows an action that never fires),
 - a mutation in the spec makes an invariant fail, and the mutation is reverted.
 
 ## Phase 3: a check script
@@ -89,13 +92,13 @@ If `quint/check.sh` exists, keep its entries, and apply the fixes that the user 
 
 The comment at the top of the script says what it checks. The specs declare the invariants and the observations, so the script needs no other list.
 
-Phase 3 is done when the script exits with 0 for the existing specs and the new specs, and each of these faults makes it exit with an error: a mutation in a spec, and a wrong invariant name in `COUNTEREXAMPLES`.
+Phase 3 is done when the script passes and rejects an omitted spec, an observation true in state 0, an unexpected deadlock, an invariant violation and a wrong invariant name in `COUNTEREXAMPLES`. For an intentionally ending model, add an idle action guarded by its terminal state that preserves the model state. This keeps the full-length check meaningful. Replay that action as a no-op and still compare state. A project that keeps short traces must check that each short trace ends in a declared terminal state.
 
 ## Phase 4: trace replay
 
 Read REPLAY.md and do its steps.
 
-Phase 4 is done when every replay suite passes on the random traces and the scenario traces, three live runs pass, the traces reach every observation, and a mutation in each replayed component makes its replay suite fail. When checks existed before this work, their traces must not change: the seed is fixed, so a changed trace shows an unintended change to an existing spec. A new `lastCall` variable is the one permitted change: without that variable, each trace must equal its old version.
+Phase 4 is done when every required observation is covered by the fixed random traces or a named scenario the driver actually replays, the production mutations fail their intended checks, and three live runs pass. Report simulation and replay coverage separately. Compare the fixed traces before and after changes. Explain intentional differences, such as a change to the sampling distribution. When adding only `lastCall`, compare the traces with that field removed.
 
 ## Phase 5: build integration
 
@@ -103,20 +106,14 @@ If the build tool already has these tasks, keep them, and check that the replay-
 
 - `quintCheck` runs `quint/check.sh`.
 - `quintTraces` runs `quint/generate-traces.sh`.
-- `quintTraceTest` runs `quintTraces`, then only the replay suites.
+- `quintTraceTest` runs `quintTraces`, then only the replay suites through the manifest and receipt check.
 - `quintLiveTest` takes the seed from `QUINT_SEED`, or picks a random seed, and prints it. It runs `quint/generate-traces.sh` with `SEED` set to the seed and `OUT` set to a new temporary folder, then runs only the replay suites with `QUINT_TRACES` set to that folder. When it fails, it prints the seed again, with the command that repeats the run.
 
 Add `quintCheck` and `quintTraceTest` to the commit check. Run `quintLiveTest` on demand, outside the commit check, because its traces change on each run.
 
-If CI already has the Quint steps, keep them. Otherwise, in continuous integration (CI), install Quint (`npm install -g @informalsystems/quint`) and `jq`, and add these steps before the normal tests:
+If CI can install Quint and `jq`, pin Quint to the same version locally and in CI. Run `quintCheck` and generate the fixed corpus from the current specs before replay. For committed traces, also check `git diff --exit-code` on the trace folder. For generated traces, start with an empty trace output folder. If CI can only replay committed traces, document that CI does not verify that they agree with the specs.
 
-1. Run `quintCheck`.
-2. Run `quintTraces`.
-3. Run `git diff --exit-code` on the trace folder. A difference shows committed traces that do not agree with the specs.
-
-If CI cannot install Quint, CI replays the committed traces in its normal test run. Then write in the README that CI does not check that the traces agree with the specs.
-
-Phase 5 is done when the commit check passes, its output shows that the Quint tasks ran, and the CI configuration has the steps above or the README has the note.
+Run the actual commit check with its receipt comparison. In a temporary copy, exercise the phase 3 failure conditions and repeat the replay-instance checks for deadlocks and initial observations. Verify that a mapped scenario taking the wrong path fails generation. After a complete replay run, filter out a whole suite and run again: fresh receipts must report the omitted traces even though the runner passes the selected tests. Confirm a valid terminal run passes. Use `bash scripts/test-templates.sh` relative to the skill folder for a working example with real Quint, `jq` and Python 3. Adapt the probes to the project's tasks and test runner.
 
 ## Phase 6: documentation
 
@@ -130,15 +127,15 @@ If `quint/README.md` exists, keep its content, and add the new specs to each sec
   1. Change the spec before you change the code.
   2. Run `quint/check.sh`.
   3. Change the code, and run the commit check. It writes the traces again.
-  4. Commit the spec, the traces and the code together.
+  4. Commit the spec and code together, including the traces if the repository tracks them.
   5. When a spec seems wrong, find out why before you change it. A spec changes to agree with the intended behaviour, not with the current code.
 
 ## Final report
 
 Give the user:
 
-- a table of the specs, with their invariants, and for each observation the percentage of the simulation runs and of the replay traces that reached it,
-- the table of mutations from phase 4,
+- the invariants and each observation's simulation and random replay percentages, with the named scenario where it provides the replay coverage,
+- the production boundary and mutation results from phase 4,
 - the seed and the result of each live run,
 - the result of the commit check,
 - what the specs do not cover, and what you recommend next.

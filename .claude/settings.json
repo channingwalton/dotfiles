@@ -314,6 +314,12 @@
         "source": "github",
         "repo": "quint-co/quint"
       }
+    },
+    "quint-studio-local": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/channing/Library/Application Support/co.quint.studio/claude-marketplace"
+      }
     }
   },
   "outputStyle": "Simplified Technical English",

@@ -56,7 +56,7 @@ Follow the spine of the quint:quint-modeling skill, the shapes in PATTERNS.md, a
    - Use `.expect(...)` for each assertion. An `all { }` step adds a state, and the replay reads that state as a call.
    - Use `.fail()` to test a disabled action.
 3. Add the instance to `INSTANCES` in `quint/check.sh`.
-4. Add `generate` and `scenarios` lines to `quint/generate-traces.sh`. Choose numbers of traces and steps that reach every observation.
+4. Add `generate` and `scenarios` lines to `quint/generate-traces.sh`. Cover each required observation with the fixed random corpus or a named scenario that asserts it. See [trace replay](REPLAY.md#steps).
 5. Put each disabled behaviour that the code must still reject in a `params` set. The driver replays that set, as `checkRejected` does in an existing driver.
 6. Run `quintCheck` until it passes: the typecheck, the scenario tests, no violation, every observation above 0%, and no deadlock.
 7. Put one mutation in the spec, and make sure that `quintCheck` fails. Then revert the mutation.
@@ -65,7 +65,7 @@ Stage 2 is done when `quintCheck` passes, and the spec mutation made it fail.
 
 ## Stage 3: traces
 
-Run `quintTraces`. The script fails when an observation is reached in none of the written traces. It writes the traces to the trace folder of the replay suites, which is the default of `OUT` in `quint/generate-traces.sh`. These traces go into the commit.
+Run `quintTraces`. The script fails for any required observation with neither random coverage nor a generated named scenario. Use the project's trace policy for generated or committed files. In stage 4, confirm the replay task actually executes those named scenarios.
 
 Stage 3 is done when `quintTraces` passes.
 
@@ -85,17 +85,17 @@ Stage 3 is done when `quintTraces` passes.
 6. Read private state as the existing drivers do: through the public API, from a test in the same module, or by reflection.
 7. Run the commit check until it passes.
 
-Stage 4 is done when the commit check passes.
+Stage 4 is done when the commit check passes and the fresh receipt set matches the generated trace manifest.
 
 ## Stage 5: show that the checks find faults
 
 1. Make at least three mutations for each new behaviour: a wrong value, a wrong branch or boundary, and an extra behaviour on a rejected input.
 2. If the project has a mutation task, read its usage, then use it for each mutation. Before the task replaces text, make sure that the old text occurs exactly once in the file. A doc comment can contain the same text.
 3. If the project has no mutation task, put each fault in the code by hand. Run the unit tests and the replay suite, then revert the fault.
-4. Make sure that the replay finds each mutation. When the replay does not find a mutation, the spec, the driver or the traces are too weak. Make them stronger, then do the mutations again.
+4. Check that each mutation fails the intended production assertion. If the harness provides that rule, use a focused test through the real boundary or explicitly report it as model-only, following [trace replay](REPLAY.md#steps). If the production entry point ran, strengthen the spec, driver or traces until the mutation is caught.
 5. Run `quintLiveTest` three times, each time with a different seed in `QUINT_SEED`.
 
-Stage 5 is done when the replay finds every mutation and the three live runs pass.
+Stage 5 is done when the intended replay or focused production tests catch the mutations for the rules claimed as verified, any model-only rules are recorded, and the three live runs pass.
 
 ## Stage 6: document and report
 

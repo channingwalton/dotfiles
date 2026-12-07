@@ -163,3 +163,4 @@
 **/__pycache__/
 *.pyc
 .todos/
+/.claude/skills/.trash

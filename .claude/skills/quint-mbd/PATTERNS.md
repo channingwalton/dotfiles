@@ -109,6 +109,24 @@ module QueueCap3 {
 }
 ```
 
+## Branch observations and weighted sampling
+
+Name the event the action caused. For a queue, `endReleasedWaiter` becomes true when `end` resolves a waiter that was already pending. Record that fact in `end` from the pre-state, for example by setting a sticky flag when `pending` is non-empty. Start the flag at `false`. Check both sequences in scenarios:
+
+| Calls | Observation |
+| --- | --- |
+| `next(); end()` | `endReleasedWaiter` holds |
+| `end(); next()` | `endReleasedWaiter` stays false, even though `next` returned `Done` |
+
+For a weighted outcome, sample distinct integers. For example, make an operation succeed on seven picks out of eight:
+
+```quint
+nondet roll = 1.to(8).oneOf()
+finish(roll <= 7)
+```
+
+`Set(true, true, false)` contains two elements and samples them equally. Record the effective outcome in the action payload when the driver needs it, or read `roll` from the trace when replaying the random action. Check the new distribution with the pinned Quint version before changing trace bounds.
+
 ## The last call
 
 Record the most recent call in a `lastCall` variable in two cases:

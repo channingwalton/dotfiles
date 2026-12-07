@@ -26,6 +26,7 @@ Then read the file of that workflow, and do its steps.
 
 - Use the quint:quint-modeling skill to build each spec, and the quint:quint-lang skill for syntax and the command-line tool.
 - Check with `quint run`. Exhaustive model checking (`quint verify`) is outside this work.
+- A green build is evidence only for the specs and traces it actually ran. Use the acceptance checks in [SETUP.md](SETUP.md#phase-5-build-integration) for existing and new build tasks.
 - Change the production code only to implement a requirements doc, never to make it testable. The one other change is a mutation (a fault put in on purpose to test a check). Revert each mutation at once.
 - Use `command cp -f` (not `cp`) and `sed -i ''` (BSD) when you script file operations.
 - Leave the commit to the user.

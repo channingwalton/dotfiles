@@ -8,8 +8,11 @@
 #    `observation` definition. The run fails when Quint finds a violation,
 #    when no invariant is checked, when no observation is counted, when an
 #    observation is reached in 0 traces, or when a trace ends before STEPS
-#    steps (a deadlock). `quint run` exits with 0 for the last three, so the
-#    script reads its output.
+#    steps (a deadlock). A model that legitimately ends keeps running a
+#    no-op action guarded by its terminal state. A run of state 0 fails when
+#    an observation holds there: it would be reached in every trace, so it
+#    shows no branch. `quint run` exits with 0 for most of these failures, so
+#    the script reads its output.
 # 4. Simulate each instance in COUNTEREXAMPLES with only the named invariants.
 #    The run fails when the output has no `[violation]` line. A non-zero exit
 #    is not enough: a wrong invariant or module name also exits with 1.
@@ -18,12 +21,13 @@
 # one entry in INSTANCES.
 #
 # STEPS (default 30) and SAMPLES (default 10000) set the length and the
-# number of traces.
+# number of traces. SEED (default 1) makes the checks reproducible.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 STEPS=${STEPS:-30}
 SAMPLES=${SAMPLES:-10000}
+SEED=${SEED:-1}
 
 # The instances to simulate, as FILE:MODULE.
 INSTANCES=(
@@ -66,7 +70,7 @@ for f in ${tests[@]+"${tests[@]}"}; do
   # shellcheck disable=SC2013 # a module name is one word
   for m in $(sed -n 's/^[[:space:]]*module[[:space:]]\{1,\}\([A-Za-z0-9_]\{1,\}\).*/\1/p' "$f"); do
     echo "== test $f $m"
-    quint test "$f" --main="$m"
+    quint test "$f" --main="$m" --seed="$SEED" --max-samples="$SAMPLES"
   done
 done
 
@@ -74,7 +78,7 @@ done
 simulate() {
   local file=$1 main=$2 output min
   echo "== simulate $main"
-  if ! output=$(quint run "$file" --main="$main" --max-steps="$STEPS" --max-samples="$SAMPLES" 2>&1); then
+  if ! output=$(quint run "$file" --main="$main" --seed="$SEED" --max-steps="$STEPS" --max-samples="$SAMPLES" 2>&1); then
     echo "$output"
     fail "$main: quint run failed"
   fi
@@ -86,6 +90,13 @@ simulate() {
   if [[ -z $min || $min -ne $((STEPS + 1)) ]]; then
     fail "$main: a trace has ${min:-an unknown number of} states, not $((STEPS + 1)). A step is disabled (a deadlock)."
   fi
+  if ! output=$(quint run "$file" --main="$main" --seed="$SEED" --max-steps=0 --max-samples=100 2>&1); then
+    echo "$output"
+    fail "$main: quint run of state 0 failed"
+  fi
+  if grep -E 'was observed in [1-9]' <<<"$output"; then
+    fail "$main: an observation holds in state 0. Make it false in state 0."
+  fi
 }
 
 # counterexample FILE MODULE INVARIANTS (comma-separated)
@@ -93,7 +104,7 @@ counterexample() {
   local file=$1 main=$2 invariants=$3 output
   echo "== simulate $main (expect a violation of $invariants)"
   # shellcheck disable=SC2086 # split the invariant names into arguments
-  output=$(quint run "$file" --main="$main" --max-steps="$STEPS" --max-samples="$SAMPLES" \
+  output=$(quint run "$file" --main="$main" --seed="$SEED" --max-steps="$STEPS" --max-samples="$SAMPLES" \
     --invariants ${invariants//,/ } 2>&1) || true
   if ! grep -q '^\[violation\]' <<<"$output"; then
     echo "$output"
