@@ -500,7 +500,31 @@ const specFiles = readdirSync(HERE)
   .sort();
 const specs = specFiles.map((f) => ({ spec: model(f), test: existsSync(join(HERE, f.replace(/\.qnt$/, "_test.qnt"))) ? model(f.replace(/\.qnt$/, "_test.qnt")) : null }));
 const quintVersion = must("quint", ["--version"]).trim();
-const missChance = process.env.MISS_CHANCE || (readFileSync(join(HERE, "miss-chance.sh"), "utf8").match(/^MISS_CHANCE=\$\{MISS_CHANCE:-(.*)\}$/m) || [, "?"])[1];
+// The settings in settings.sh: each group of NAME=${NAME:-VALUE} lines,
+// with the comment above it.
+function settings() {
+  const path = join(HERE, "settings.sh");
+  if (!existsSync(path)) return [];
+  const groups = [];
+  let doc = [];
+  let group = null;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    const m = line.match(/^([A-Z_]+)=\$\{\1:-(.*)\}$/);
+    if (m) {
+      if (!group) groups.push((group = { doc: doc.join(" "), values: [] }));
+      group.values.push({ name: m[1], value: m[2] });
+      doc = [];
+    } else {
+      group = null;
+      if (line.startsWith("#") && !line.startsWith("# shellcheck")) doc.push(line.replace(/^#\s?/, ""));
+      else doc = [];
+    }
+  }
+  return groups;
+}
+const settingGroups = settings();
+const setting = (name) => process.env[name] || settingGroups.flatMap((g) => g.values).find((v) => v.name === name)?.value;
+const missChance = setting("MISS_CHANCE") ?? "?";
 
 const allTests = results.tests.flatMap((r) => [...testResults(r.body).values()]);
 const randomTraces = results.corpora.reduce((n, r) => n + Number(r.args[3]), 0);
@@ -518,7 +542,7 @@ const summary = table(
     ],
     ["Counterexamples", `${results.counterexamples.length} found, as expected`, badge(true, "found")],
     ["Replay", `${replayedAll} of ${results.expected.length} traces replayed on the code: ${randomTraces} random and ${results.expected.length - randomTraces} scenario traces`, badge(replayedAll === results.expected.length && replayedAll > 0)],
-    ["Rate run", results.rates.length ? `${ratesOk} of ${results.rates.length} replay instances meet the miss chance` : "not run", results.rates.length ? badge(ratesOk === results.rates.length) : ""],
+    ["Trace counts", results.rates.length ? `${ratesOk} of ${results.rates.length} replay instances have enough random traces for the miss chance` : "not run", results.rates.length ? badge(ratesOk === results.rates.length) : ""],
     ["Live runs", results.live.length ? `${liveOk} of ${results.live.length} recorded runs passed` : "none recorded", results.live.length ? badge(liveOk === results.live.length) : ""],
   ],
 );
@@ -529,6 +553,7 @@ const section = (s) => `<section id="guide-${slug(s.title)}">${markdown(`## ${s.
 
 const nav = [
   ["#results", "Results"],
+  ["#settings", "Settings"],
   ...front.map((s) => [`#guide-${slug(s.title)}`, s.title]),
   ...specs.map(({ spec }) => [`#spec-${fileId(spec.file)}`, spec.file]),
   ["#replay", "Replay"],
@@ -610,6 +635,17 @@ const page = `<!DOCTYPE html>
 <p class="facts">Report made ${esc(made)} UTC with Quint ${esc(quintVersion)}, from the last run of each check. The miss chance is ${esc(Number(missChance) * 100)}%.</p>
 ${markdown(guide.intro)}
 <section id="results"><h2>Results</h2>${summary}</section>
+<section id="settings"><h2>Settings</h2>
+<p>From <code>settings.sh</code>. An environment variable of the same name overrides a value for one run.</p>
+${table(
+  ["Setting", "Value", "What it sets"],
+  settingGroups.map((g) => [
+    g.values.map((v) => `<code>${esc(v.name)}</code>`).join("<br>"),
+    g.values.map((v) => esc(setting(v.name))).join("<br>"),
+    inline(g.doc),
+  ]),
+)}
+</section>
 ${front.map(section).join("\n")}
 ${specs.map(({ spec, test }) => specSection(spec, test)).join("\n")}
 <section id="replay"><h2>Replay</h2>

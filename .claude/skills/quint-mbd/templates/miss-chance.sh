@@ -1,22 +1,17 @@
 #!/usr/bin/env bash
-# The miss chance: the highest chance that a new draw of random traces misses
-# an observation that the traces must reach. A new seed, a change to a spec
-# or a new Quint release draws the traces again, and a miss then fails the
-# build for a reason that has nothing to do with the change.
-#
 # miss-chance.sh SAMPLES TRACES reads lines `NAME COUNT` on its input: how
 # many traces of a run of SAMPLES traces reached each observation. It prints
 # one line: the chance that TRACES new traces miss one of the observations,
-# and the smallest number of traces that meets MISS_CHANCE. It exits with 1
-# when TRACES does not meet MISS_CHANCE.
+# and the smallest number of traces that meets MISS_CHANCE in settings.sh
+# ("N traces meet it", which generate-traces.sh reads). It exits with 1 when
+# TRACES does not meet MISS_CHANCE.
 #
 # The rate of each observation is the lower end of its 95% Wilson interval,
 # so a rate from few traces asks for more traces. The chance is the sum of
 # the chances of the observations: an upper bound.
 set -euo pipefail
-
-# The miss chance of this project, as a fraction: 0.01 is 1%.
-MISS_CHANCE=${MISS_CHANCE:-0.01}
+# shellcheck source=settings.sh
+source "$(dirname "$0")/settings.sh"
 
 awk -v samples="$1" -v traces="$2" -v limit="$MISS_CHANCE" '
   function low(c,   p, z2) {

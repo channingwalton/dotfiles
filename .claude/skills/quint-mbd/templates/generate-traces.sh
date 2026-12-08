@@ -3,12 +3,17 @@
 # Format (ITF).
 #
 # - A `generate` line writes random traces of an instance with
-#   `quint run --mbt`. Quint checks every invariant while it writes the
-#   traces, so the script fails when a spec breaks an invariant. The script
-#   also fails when an observation is reached in none of the written traces:
-#   the replay then misses that state. Increase the bounds or name a scenario
-#   that exercises it, using OBSERVATION=FOLDER/TEST. Generate that scenario
-#   earlier in this invocation.
+#   `quint run --mbt`. First, a rate run of RATE_SAMPLES random runs measures
+#   how often the runs reach each observation that the line does not map to
+#   a scenario. From these rates, the script calculates the number of traces
+#   that meets the miss chance, and writes that number, but not fewer than
+#   MIN_TRACES. It fails when MAX_TRACES traces do not meet the miss chance:
+#   raise the weight of the branch of the rarest observation, or name a
+#   scenario that exercises it, using OBSERVATION=FOLDER/TEST. Generate that
+#   scenario earlier in this invocation. Quint checks every invariant while
+#   it writes the traces, so the script fails when a spec breaks an
+#   invariant. The script also fails when an observation is reached in none
+#   of the written traces: the replay then misses that state.
 # - A `scenarios` line writes one trace for each scenario test of a test
 #   module with `quint test`. These traces record no actions, so the replay
 #   reads each action from the `lastCall` variable of the spec. The script
@@ -18,39 +23,34 @@
 # When the script fails for an instance, it deletes the traces of that
 # instance, so that no rejected trace stays in the folder to commit.
 #
-# SEED (default 1) is fixed, so the same spec gives the same traces. A live
-# run sets SEED to a random value and OUT to a temporary folder. TRACES
-# (default 20) and STEPS (default 40) set the defaults for every instance.
-# Set CHECK_REPLAY_COVERAGE=0 for live exploration only. The fixed corpus
-# must still pass with coverage enabled. VERBOSE=1 prints the random coverage.
-#
-# RATES=SAMPLES makes a rate run, which writes no traces. For each `generate`
-# line, a run of SAMPLES traces measures how often its random traces reach
-# each observation that the line does not map to a scenario. The script then
-# prints the chance that the traces of the line miss one of these
-# observations, and the number of traces that meets the miss chance in
-# miss-chance.sh. It fails when a line does not meet the miss chance. Put
-# each printed line as a comment above its `generate` line.
+# settings.sh holds the miss chance, the seed and the numbers of runs and
+# traces. The seed is fixed, so the same specs give the same rates, counts
+# and traces. A live run sets SEED to a random value and OUT to a temporary
+# folder. Set CHECK_REPLAY_COVERAGE=0 for live exploration only: a line over
+# the miss chance then writes MAX_TRACES traces, and a trace set that misses
+# an observation passes. The fixed corpus must still pass with coverage
+# enabled. VERBOSE=1 prints the random coverage.
 #
 # When QUINT_REPORT names a folder, the script keeps the output of each Quint
 # run there, for report.mjs.
 set -euo pipefail
 shopt -s nullglob
 cd "$(dirname "$0")"
+# shellcheck source=settings.sh
+source settings.sh
 
 # The test resources folder of the project, relative to this folder.
 OUT=${OUT:-../src/test/resources/quint-traces}
-SEED=${SEED:-1}
-TRACES=${TRACES:-20}
-STEPS=${STEPS:-40}
 CHECK_REPLAY_COVERAGE=${CHECK_REPLAY_COVERAGE:-1}
-RATES=${RATES:-0}
 written_scenarios=()
 scenario_files=()
 scenario_modules=()
 generated=()
-over_miss_chance=()
-if [[ $RATES == 0 ]]; then rm -f "$OUT/manifest.txt"; fi
+if (( MIN_TRACES > MAX_TRACES )); then
+  echo "FAIL: MIN_TRACES ($MIN_TRACES) is more than MAX_TRACES ($MAX_TRACES)"
+  exit 1
+fi
+rm -f "$OUT/manifest.txt"
 
 # keep NAME: when QUINT_REPORT names a folder, keep the input there as NAME,
 # for report.mjs.
@@ -63,9 +63,7 @@ keep() {
   fi
 }
 
-if [[ -n ${QUINT_REPORT-} ]]; then
-  if [[ $RATES == 0 ]]; then rm -f "$QUINT_REPORT"/{generate,scenarios}.*.txt; else rm -f "$QUINT_REPORT"/rates.*.txt; fi
-fi
+if [[ -n ${QUINT_REPORT-} ]]; then rm -f "$QUINT_REPORT"/{generate,scenarios,rates}.*.txt; fi
 
 # fail FOLDER MESSAGE: delete the traces in FOLDER, then stop.
 fail() {
@@ -86,50 +84,51 @@ strip() {
 }
 
 write_manifest() {
-  if [[ $RATES != 0 ]]; then
-    [[ -z ${over_miss_chance[*]-} ]] || { echo "FAIL: over the miss chance: ${over_miss_chance[*]}"; exit 1; }
-    return
-  fi
   [[ -n ${generated[*]-} ]] || { echo 'No replay traces were generated' >&2; exit 1; }
   printf '%s\n' "${generated[@]}" | LC_ALL=C sort > "$OUT/manifest.txt.tmp"
   mv "$OUT/manifest.txt.tmp" "$OUT/manifest.txt"
 }
 
-# rates FILE MODULE FOLDER [TRACES] [STEPS] [OBSERVATION=FOLDER/TEST ...]:
-# the rate run of one `generate` line.
-rates() {
-  local file=$1 main=$2 traces=${4:-$TRACES} steps=${5:-$STEPS} output counts assignment line
-  if [ "$#" -ge 5 ]; then shift 5; else set --; fi
+# observed: the lines `NAME COUNT` of the observations in the output of a
+# Quint run.
+observed() {
+  awk '$2 == "was" && $3 == "observed" && $4 == "in" && $5 ~ /^[0-9]+$/ { print $1, $5 }'
+}
+
+# generate FILE MODULE FOLDER [OBSERVATION=FOLDER/TEST ...]
+generate() {
+  local file=$1 main=$2 folder=$3 dir="$OUT/$3" steps=$TRACE_STEPS output traces line needed status=ok
+  local counts name count assignment scenario i min initial found mappings
+  local -a missing=()
+  shift 3
+  mappings="$*"
+  for assignment in "$@"; do
+    [[ $assignment == *=* ]] || fail "$dir" "$main: expected OBSERVATION=FOLDER/TEST, got $assignment"
+  done
+  # The rate run: how often the random runs reach each observation that no
+  # scenario covers, and from that, the number of traces to write.
   if ! output=$(quint run "$file" --main="$main" --seed="$SEED" \
-    --max-steps="$steps" --max-samples="$RATES" 2>&1); then
+    --max-steps="$steps" --max-samples="$RATE_SAMPLES" 2>&1); then
     echo "$output"
-    echo "FAIL: $main: quint run failed"
-    exit 1
+    fail "$dir" "$main: quint run of the rate run failed"
   fi
-  counts=$(awk '$2 == "was" && $3 == "observed" && $4 == "in" && $5 ~ /^[0-9]+$/ { print $1, $5 }' <<<"$output")
+  counts=$(observed <<<"$output")
   for assignment in "$@"; do
     counts=$(awk -v name="${assignment%%=*}" '$1 != name' <<<"$counts")
   done
-  local status=ok
-  if ! line=$(bash miss-chance.sh "$RATES" "$traces" <<<"$counts"); then
-    over_miss_chance+=("$main")
+  if line=$(bash miss-chance.sh "$RATE_SAMPLES" "$MAX_TRACES" <<<"$counts"); then
+    needed=$(sed -n 's/.* \([0-9][0-9]*\) traces meet it.*/\1/p' <<<"$line")
+    traces=$(( ${needed:-0} > MIN_TRACES ? ${needed:-0} : MIN_TRACES ))
+    line=$(bash miss-chance.sh "$RATE_SAMPLES" "$traces" <<<"$counts")
+  else
     status=over
+    traces=$MAX_TRACES
+  fi
+  printf '# rates %s %s %s %s\n%s\n' "$file" "$main" "$traces" "$status" "$line" | keep "rates.$main.txt"
+  if [[ $status == over && $CHECK_REPLAY_COVERAGE != 0 ]]; then
+    fail "$dir" "$main: over the miss chance with MAX_TRACES traces: $line. Raise the weight of the branch of the rarest observation, or map that observation to a scenario."
   fi
   echo "$main: $line"
-  printf '# rates %s %s %s %s\n%s\n' "$file" "$main" "$traces" "$status" "$line" | keep "rates.$main.txt"
-}
-
-# generate FILE MODULE FOLDER [TRACES] [STEPS] [OBSERVATION=FOLDER/TEST ...]
-generate() {
-  if [[ $RATES != 0 ]]; then
-    rates "$@"
-    return
-  fi
-  local file=$1 main=$2 folder=$3 dir="$OUT/$3" traces=${4:-$TRACES} steps=${5:-$STEPS} output
-  local counts name count assignment scenario i min initial found mappings
-  local -a missing=()
-  if [ "$#" -ge 5 ]; then shift 5; else set --; fi
-  mappings="$*"
   # Delete the old traces: a smaller run leaves old files with higher numbers.
   rm -rf "$dir"
   mkdir -p "$dir"
@@ -140,7 +139,7 @@ generate() {
     fail "$dir" "$main: quint run failed"
   fi
   grep -q '^Checked invariants: .\{1,\}' <<<"$output" || fail "$dir" "$main: no invariant was checked"
-  counts=$(awk '$2 == "was" && $3 == "observed" && $4 == "in" && $5 ~ /^[0-9]+$/ { print $1, $5 }' <<<"$output")
+  counts=$(observed <<<"$output")
   [ -n "$counts" ] || fail "$dir" "$main: no observation was counted"
   min=$(sed -n 's/^Trace length statistics:.*min=\([0-9][0-9]*\).*/\1/p' <<<"$output")
   [[ $min == "$((steps + 1))" ]] || fail "$dir" "$main: shortest replay has ${min:-an unknown number of} states, expected $((steps + 1))"
@@ -154,7 +153,6 @@ generate() {
   for assignment in "$@"; do
     name=${assignment%%=*}
     scenario=${assignment#*=}
-    [[ $assignment == *=* ]] || fail "$dir" "$main: expected OBSERVATION=FOLDER/TEST, got $assignment"
     awk -v name="$name" '$1 == name { found = 1 } END { exit !found }' <<<"$counts" ||
       fail "$dir" "$main: unknown observation $name"
     found=false
@@ -192,7 +190,6 @@ generate() {
 
 # scenarios FILE MODULE FOLDER [REQUIRED_TEST ...]
 scenarios() {
-  if [[ $RATES != 0 ]]; then return; fi
   local file=$1 main=$2 folder=$3 dir="$OUT/$3" output f test_name
   shift 3
   printf '# scenarios %s %s %s %s\n' "$file" "$main" "$folder" "$*" | keep "scenarios.$main.txt"
@@ -229,10 +226,7 @@ scenarios() {
 }
 
 # One line for each replayed instance, and for each test module to replay.
-# Above each `generate` line, a comment holds the line that the rate run
-# printed for it.
-# generate Queue.qnt QueueCap3 queue
-# generate HashMap.qnt HashMapSmall hashmap 20 60
+# generate Queue.qnt QueueReplay queue
 # scenarios HashMap_test.qnt HashMap_test hashmap-scenarios growsTwiceTest
-# generate HashMap.qnt HashMapReplay hashmap 20 60 twiceGrown=hashmap-scenarios/growsTwiceTest
+# generate HashMap.qnt HashMapReplay hashmap twiceGrown=hashmap-scenarios/growsTwiceTest
 # write_manifest

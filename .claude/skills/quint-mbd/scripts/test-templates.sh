@@ -7,7 +7,8 @@ trap 'rm -rf "$work"' EXIT
 command cp -f "$skill"/fixtures/replay/* "$work/"
 command cp -f "$skill"/templates/*.sh "$skill"/templates/report.mjs "$work/"
 cd "$work"
-export SAMPLES=8 STEPS=4 SEED=1 OUT="$work/traces" CHECK_REPLAY_COVERAGE=1
+export SIMULATION_SAMPLES=8 SIMULATION_STEPS=4 TRACE_STEPS=4 RATE_SAMPLES=50 MIN_TRACES=2 MAX_TRACES=100
+export SEED=1 OUT="$work/traces" CHECK_REPLAY_COVERAGE=1
 
 expect_failure() {
   local expected=$1
@@ -47,18 +48,25 @@ bash counterexample.sh >result.log 2>&1 || { cat result.log >&2; exit 1; }
 
 for instance in HatchDeadlock HatchInitial; do
   command cp -f "$skill/templates/generate-traces.sh" replay-instance.sh
-  printf 'generate Hatch.qnt %s hatch 2 4\nwrite_manifest\n' "$instance" >>replay-instance.sh
+  printf 'generate Hatch.qnt %s hatch\nwrite_manifest\n' "$instance" >>replay-instance.sh
   case $instance in
     HatchDeadlock) expect_failure 'shortest replay has 2 states, expected 5' bash replay-instance.sh ;;
     HatchInitial) expect_failure 'an observation holds in state 0' bash replay-instance.sh ;;
   esac
 done
-printf '%s\n' 'generate Hatch.qnt HatchReplay hatch 2 4' >>generate-traces.sh
-expect_failure 'the replay traces miss observations: reachedClosed' bash generate-traces.sh
+printf '%s\n' 'generate Hatch.qnt HatchReplay hatch' >>generate-traces.sh
+expect_failure 'HatchReplay: over the miss chance with MAX_TRACES traces' bash generate-traces.sh
+command cp -f "$skill/templates/generate-traces.sh" count.sh
+printf 'generate Hatch.qnt HatchMain main\nwrite_manifest\n' >>count.sh
+OUT="$work/count" MIN_TRACES=1 bash count.sh >result.log 2>&1 || { cat result.log >&2; exit 1; }
+grep -Fq 'Wrote 2 traces of 4 steps' result.log || { cat result.log >&2; echo 'Expected 2 traces' >&2; exit 1; }
+echo 'Accepted: a line writes the number of traces that meets the miss chance'
+expect_failure 'HatchMain: over the miss chance with MAX_TRACES traces' env OUT="$work/count" MIN_TRACES=1 MAX_TRACES=1 bash count.sh
+expect_failure 'MIN_TRACES (2) is more than MAX_TRACES (1)' env OUT="$work/count" MAX_TRACES=1 bash count.sh
 command cp -f "$skill/templates/generate-traces.sh" generate-traces.sh
 cat >>generate-traces.sh <<'ENTRIES'
 scenarios Hatch_test.qnt Hatch_test hatch-scenarios closesTest
-generate Hatch.qnt HatchReplay hatch 2 4 reachedClosed=hatch-scenarios/closesTest
+generate Hatch.qnt HatchReplay hatch reachedClosed=hatch-scenarios/closesTest
 write_manifest
 ENTRIES
 sed 's/\(hatch-scenarios \)closesTest/\1missingTest/' generate-traces.sh >missing-scenario.sh
@@ -76,18 +84,15 @@ bash verify-replay.sh "$OUT/manifest.txt" python3 replay.py "$OUT" "${REPLAY_FIL
 ENTRYPOINT
 bash commit-check.sh >result.log 2>&1 || { cat result.log >&2; exit 1; }
 tail -1 result.log
-find "$OUT" -type f -exec cksum {} + | sort >corpus.before
-RATES=50 bash generate-traces.sh >result.log 2>&1 || { cat result.log >&2; exit 1; }
-grep -Fq 'HatchReplay: 2 traces: no observation to reach' result.log
-find "$OUT" -type f -exec cksum {} + | sort | diff corpus.before -
-echo 'Accepted: a rate run leaves out mapped observations and writes no traces'
+grep -Fq 'HatchReplay: 2 traces: no observation to reach' result.log || { cat result.log >&2; exit 1; }
+echo 'Accepted: a line whose observations scenarios cover writes MIN_TRACES traces'
 # The report reads what the scripts keep in QUINT_REPORT, and nothing else.
 [[ ! -e report ]] || { echo 'Expected no kept output without QUINT_REPORT' >&2; exit 1; }
 export QUINT_REPORT="$work/report"
-{ bash commit-check.sh && bash counterexample.sh && RATES=50 bash generate-traces.sh && node report.mjs; } >result.log 2>&1 ||
+{ bash commit-check.sh && bash counterexample.sh && node report.mjs; } >result.log 2>&1 ||
   { cat result.log >&2; exit 1; }
 for text in 'id="spec-Hatch-qnt"' '<code>HatchBroken</code> breaks neverCloses' \
-  '<code>reachedClosed</code>' '<code>closesTest</code>' 'meets the miss chance'; do
+  '<code>reachedClosed</code>' '<code>closesTest</code>' 'meets the miss chance' '<code>MIN_TRACES</code>'; do
   grep -Fq "$text" report/index.html || { echo "Expected in the report: $text" >&2; exit 1; }
 done
 if grep -Fq 'badge bad' report/index.html; then
@@ -100,9 +105,6 @@ node report.mjs >result.log 2>&1 || { cat result.log >&2; exit 1; }
 grep -Fq '0 of 3 traces replayed' report/index.html || { echo 'Expected the failed replay in the report' >&2; exit 1; }
 unset QUINT_REPORT
 echo 'Accepted: the report of a failed replay'
-command cp -f "$skill/templates/generate-traces.sh" rates.sh
-printf 'generate Hatch.qnt HatchReplay hatch 2 4\nwrite_manifest\n' >>rates.sh
-expect_failure 'over the miss chance: HatchReplay' env RATES=50 bash rates.sh
 expect_failure 'Quint replay receipts do not match the manifest' env REPLAY_FILTER='hatch/*.itf.json' bash commit-check.sh
 grep -Fq -- '-hatch-scenarios/closesTest.itf.json' result.log
 expect_failure 'closesTest.itf.json: close disagrees at state 1' env MUTATE_CLOSE=1 bash commit-check.sh

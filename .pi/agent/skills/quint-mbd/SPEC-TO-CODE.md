@@ -17,10 +17,9 @@ The rules in SKILL.md apply. Also:
 - The project already has the Quint checks that the setup workflow makes:
   - `quint/check.sh` and `quint/generate-traces.sh`,
   - a replay core, and one replay suite for each spec,
-  - the build tasks `quintCheck`, `quintTraces`, `quintTraceTest` and `quintLiveTest`. The build tool can spell these names in its own style, such as `just quint-check`. Find them in the build configuration.
+  - the build tasks `quintCheck`, `quintTraces`, `quintTraceTest` and `quintLiveTest`, and `quintReport` if the project has it. The build tool can spell these names in its own style, such as `just quint-check`. Find them in the build configuration.
 - Check the tools before stage 1: `quint`, `jq`, and the build tool and toolchain of the project. If the project has a doctor task, use it.
-- Run the tools through the build tasks, because the build tasks find them. Keep `PATH` as it is.
-- Run every check through a build task: `quintCheck`, `quintTraces`, `quintTraceTest`, the commit check, and the mutation task if the project has one.
+- Run every tool and check through a build task: `quintCheck`, `quintTraces`, `quintTraceTest`, the commit check, and the mutation task if the project has one. The build tasks find the tools, so keep `PATH` as it is.
 - The specs, traces and tests of the existing docs must still pass. A committed trace can change only when the spec change for this doc causes the change.
 
 ## Stage 1: clarify
@@ -41,31 +40,20 @@ Stage 1 is done when the user approves the type sketch and the plan for the code
 
 ## Stage 2: model
 
-Follow the spine of the quint:quint-modeling skill, the shapes in PATTERNS.md, and the conventions of the existing specs in `quint/`.
+Follow the spine of the quint:quint-modeling skill, and read PATTERNS.md, next to this file.
 
-1. Write `quint/<name>.qnt` with these parts:
-   - a header comment,
-   - the `const` and `var` definitions,
-   - `lastCall` and `params`. Every action keeps `params`.
-   - an action with a guard for each operation,
-   - a `step` action that is an `any { ... }` expression, so that `mbt::actionTaken` names the leaf action,
-   - the `invariant` and `observation` definitions,
-   - an instance module with small constants.
-2. Write the scenario tests in `quint/<name>_test.qnt`:
-   - Import the spec with the same constants as the instance module.
-   - Use `.expect(...)` for each assertion. An `all { }` step adds a state, and the replay reads that state as a call.
-   - Use `.fail()` to test a disabled action.
-3. Add the instance to `INSTANCES` in `quint/check.sh`.
-4. Add `generate` and `scenarios` lines to `quint/generate-traces.sh`. Cover each required observation with the fixed random corpus or a named scenario that asserts it. See [trace replay](REPLAY.md#steps).
-5. Put each disabled behaviour that the code must still reject in a `params` set. The driver replays that set, as `checkRejected` does in an existing driver.
-6. Run `quintCheck` until it passes: the typecheck, the scenario tests, no violation, every observation above 0%, and no deadlock.
-7. Put one mutation in the spec, and make sure that `quintCheck` fails. Then revert the mutation.
+1. Write `quint/<name>.qnt` and `quint/<name>_test.qnt` with the parts in [The parts of a spec](PATTERNS.md#the-parts-of-a-spec), with `lastCall` and `params`.
+2. Add the instance to `INSTANCES` in `quint/check.sh`.
+3. Add `generate` and `scenarios` lines to `quint/generate-traces.sh`. Cover each required observation with the fixed random corpus or a named scenario that asserts it. See [trace replay](REPLAY.md#steps).
+4. Put each disabled behaviour that the code must still reject in a `params` set. The driver replays that set, as `checkRejected` does in an existing driver.
+5. Run `quintCheck` until it passes.
+6. Put one mutation in the spec, and make sure that `quintCheck` fails. Then revert the mutation.
 
 Stage 2 is done when `quintCheck` passes, and the spec mutation made it fail.
 
 ## Stage 3: traces
 
-Run `quintTraces`. The script fails for any required observation with neither random coverage nor a generated named scenario. Use the project's trace policy for generated or committed files. In stage 4, confirm the replay task actually executes those named scenarios.
+Run `quintTraces` until it passes. Its failure messages say what to change. Use the project's trace policy for generated or committed files. In stage 4, confirm that the replay task executes the named scenarios.
 
 Stage 3 is done when `quintTraces` passes.
 
@@ -73,13 +61,7 @@ Stage 3 is done when `quintTraces` passes.
 
 1. Implement the doc in the production code. Follow the layout of the existing features.
 2. Add unit tests that follow the examples in the doc.
-3. Write a replay suite for the spec. Copy an existing suite, and give the new suite a name of the same form, so that `quintTraceTest` finds it. The suite has these parts, with the names that the existing suites use:
-   - an action type with one case for each action of the spec,
-   - `init`, `step` and `expected`,
-   - `specState` and `codeState`,
-   - `checkRejected` and `checkQueries`.
-
-   REPLAY.md describes the replay core and the parts of a driver.
+3. Write a replay suite for the spec. Copy an existing suite, and give the new suite a name of the same form, so that `quintTraceTest` finds it. Give it the parts of a driver in [REPLAY.md step 3](REPLAY.md#steps), with the names that the existing suites use.
 4. If the build configuration registers the existing suites, register the new suite in the same way.
 5. Keep the replay core as it is, unless the new spec needs something that the core does not have. Then extend the core in a generic way, and make sure that the existing drivers still pass.
 6. Read private state as the existing drivers do: through the public API, from a test in the same module, or by reflection.
@@ -101,12 +83,15 @@ Stage 5 is done when the intended replay or focused production tests catch the m
 
 1. Update `quint/README.md`: the row of the spec in the table, the notes about the replay, what the spec does not cover, and the assumptions.
 2. If the root `README.md` lists the API, update it.
-3. Give the user a report with:
+3. If the project has `quintReport`, run it.
+4. Give the user a report with:
    - the assumptions that you asked about, and the answers,
    - for each spec, its invariants, and for each observation the percentage of the simulation runs and of the replay traces that reached it,
+   - the line that `quintTraces` printed for each new or changed `generate` line,
    - the table of mutations, with these columns: mutation, unit tests, replay,
    - the seed and the result of each live run,
    - the result of the commit check,
+   - the path of the report page, if step 3 made one,
    - what the work does not cover, and the next doc that you recommend.
 
 ## When to stop and ask

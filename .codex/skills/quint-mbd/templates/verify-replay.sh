@@ -14,8 +14,16 @@ QUINT_RECEIPTS="$work/replayed"
 mkdir "$QUINT_RECEIPTS"
 export QUINT_REPLAY_ROOT QUINT_RECEIPTS
 LC_ALL=C sort "$manifest" > "$work/expected"
+# For report.mjs: the traces that the replay expects, and below, the traces
+# that it replayed. A failed run leaves no list of replayed traces.
+if [[ -n ${QUINT_REPORT-} ]]; then
+  mkdir -p "$QUINT_REPORT"
+  command cp -f "$work/expected" "$QUINT_REPORT/expected.txt"
+  rm -f "$QUINT_REPORT/replayed.txt"
+fi
 "$@"
 (cd "$QUINT_RECEIPTS" && find . -type f | sed 's|^\./||' | LC_ALL=C sort) > "$work/actual"
+if [[ -n ${QUINT_REPORT-} ]]; then command cp -f "$work/actual" "$QUINT_REPORT/replayed.txt"; fi
 if ! diff -u -L 'expected traces' -L 'replayed traces' "$work/expected" "$work/actual"; then
   echo 'Quint replay receipts do not match the manifest' >&2
   exit 1
