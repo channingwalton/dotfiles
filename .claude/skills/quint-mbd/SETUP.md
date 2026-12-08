@@ -33,12 +33,13 @@ The rules in SKILL.md apply. Also:
 3. List the code that you leave out, and the reason. Code that has no state to model stays out.
 4. Apply the default decisions. Where one does not fit the code, give the reason and an alternative.
 5. Name the build tool and the commit check. If the repository has no commit check, ask where the Quint checks go.
-6. If phase 4 is in scope:
+6. Ask the user for the miss chance, and recommend 1%. The miss chance is the highest chance that a new draw of random traces misses an observation that the traces must reach. A new seed, a change to a spec or a new Quint release draws the traces again, and a miss then fails the build for a reason that has nothing to do with the change. If `quint/miss-chance.sh` exists, give its value, and ask whether to keep it.
+7. If phase 4 is in scope:
    - Replay every component. Leave one out only for a reason that you state, such as a state that a test cannot read.
    - Say how a test can read the private state of an object without a change to the production code: by reflection, or from a test in the same module.
    - Identify named scenarios for critical behaviour that random traces can miss, such as a shutdown completing just before a deadline. List these in the plan. Each needs `lastCall` to record actions and arguments for replay. State which guarantees depend on a real integration test or remain model-only.
 
-Phase 1 is done when the user approves the plan, with the fixes to the existing work that the user accepts.
+Phase 1 is done when the user approves the plan and the miss chance, with the fixes to the existing work that the user accepts.
 
 ## Phase 2: a spec for each component
 
@@ -85,20 +86,20 @@ A spec is done when:
 
 ## Phase 3: a check script
 
-If `quint/check.sh` exists, keep its entries, and apply the fixes that the user accepted in phase 1. Otherwise, copy `templates/check.sh` from this skill to `quint/check.sh`. Add the new specs to its two lists:
+If `quint/check.sh` exists, keep its entries, and apply the fixes that the user accepted in phase 1. Otherwise, copy `templates/check.sh` from this skill to `quint/check.sh`. If `quint/miss-chance.sh` does not exist, copy `templates/miss-chance.sh` there. Set `MISS_CHANCE` in it to the miss chance from phase 1: `check.sh` and `generate-traces.sh` read it there. Add the new specs to the two lists of `check.sh`:
 
 - `INSTANCES`: each instance to simulate. Every spec file needs at least one.
 - `COUNTEREXAMPLES`: each instance without the lock, and the invariants that it must break.
 
 The comment at the top of the script says what it checks. The specs declare the invariants and the observations, so the script needs no other list.
 
-Phase 3 is done when the script passes and rejects an omitted spec, an observation true in state 0, an unexpected deadlock, an invariant violation and a wrong invariant name in `COUNTEREXAMPLES`. For an intentionally ending model, add an idle action guarded by its terminal state that preserves the model state. This keeps the full-length check meaningful. Replay that action as a no-op and still compare state. A project that keeps short traces must check that each short trace ends in a declared terminal state.
+Phase 3 is done when the script passes and rejects an omitted spec, an observation true in state 0, an observation too rare for the miss chance, an unexpected deadlock, an invariant violation and a wrong invariant name in `COUNTEREXAMPLES`. For an intentionally ending model, add an idle action guarded by its terminal state that preserves the model state. This keeps the full-length check meaningful. Replay that action as a no-op and still compare state. A project that keeps short traces must check that each short trace ends in a declared terminal state.
 
 ## Phase 4: trace replay
 
 Read REPLAY.md and do its steps.
 
-Phase 4 is done when every required observation is covered by the fixed random traces or a named scenario the driver actually replays, the production mutations fail their intended checks, and three live runs pass. Report simulation and replay coverage separately. Compare the fixed traces before and after changes. Explain intentional differences, such as a change to the sampling distribution. When adding only `lastCall`, compare the traces with that field removed.
+Phase 4 is done when every required observation is covered by the fixed random traces or a named scenario the driver actually replays, the rate run passes, the production mutations fail their intended checks, and three live runs pass. Report simulation and replay coverage separately. Compare the fixed traces before and after changes. Explain intentional differences, such as a change to the sampling distribution. When adding only `lastCall`, compare the traces with that field removed.
 
 ## Phase 5: build integration
 
@@ -107,9 +108,10 @@ If the build tool already has these tasks, keep them, and check that the replay-
 - `quintCheck` runs `quint/check.sh`.
 - `quintTraces` runs `quint/generate-traces.sh`.
 - `quintTraceTest` runs `quintTraces`, then only the replay suites through the manifest and receipt check.
+- `quintTraceRates` runs `quint/generate-traces.sh` with `RATES=5000`. It writes no traces.
 - `quintLiveTest` takes the seed from `QUINT_SEED`, or picks a random seed, and prints it. It runs `quint/generate-traces.sh` with `SEED` set to the seed and `OUT` set to a new temporary folder, then runs only the replay suites with `QUINT_TRACES` set to that folder. When it fails, it prints the seed again, with the command that repeats the run.
 
-Add `quintCheck` and `quintTraceTest` to the commit check. Run `quintLiveTest` on demand, outside the commit check, because its traces change on each run.
+Add `quintCheck` and `quintTraceTest` to the commit check. Run `quintLiveTest` and `quintTraceRates` on demand, outside the commit check: the traces of a live run change on each run, and a rate run simulates each replay instance 5,000 times.
 
 If CI can install Quint and `jq`, pin Quint to the same version locally and in CI. Run `quintCheck` and generate the fixed corpus from the current specs before replay. For committed traces, also check `git diff --exit-code` on the trace folder. For generated traces, start with an empty trace output folder. If CI can only replay committed traces, document that CI does not verify that they agree with the specs.
 
@@ -121,20 +123,23 @@ If `quint/README.md` exists, keep its content, and add the new specs to each sec
 
 - How to run the checks, and the tools that they need: Quint 0.35 or later, and `jq` for the traces.
 - How the replay works, with a Mermaid diagram: the random traces, the scenario traces, and the live run with `quintLiveTest`. Say how to repeat a failed live run with `QUINT_SEED`.
+- The miss chance, what a miss costs, and how `quintTraceRates` sets each trace count.
 - A table with these columns: spec, source file, abstract model, main invariants.
 - What the specs do not cover, for example exceptions, hash functions, the memory model and performance.
 - The update procedure:
   1. Change the spec before you change the code.
   2. Run `quint/check.sh`.
   3. Change the code, and run the commit check. It writes the traces again.
-  4. Commit the spec and code together, including the traces if the repository tracks them.
-  5. When a spec seems wrong, find out why before you change it. A spec changes to agree with the intended behaviour, not with the current code.
+  4. After a change to the actions, choices or weights of a spec, or to the Quint version, run `quintTraceRates`. For each line that it fails, change the count or the weights, and replace the comment above the `generate` line with the line that it printed.
+  5. Commit the spec and code together, including the traces if the repository tracks them.
+  6. When a spec seems wrong, find out why before you change it. A spec changes to agree with the intended behaviour, not with the current code.
 
 ## Final report
 
 Give the user:
 
 - the invariants and each observation's simulation and random replay percentages, with the named scenario where it provides the replay coverage,
+- the miss chance, and the line that the rate run printed for each `generate` line,
 - the production boundary and mutation results from phase 4,
 - the seed and the result of each live run,
 - the result of the commit check,

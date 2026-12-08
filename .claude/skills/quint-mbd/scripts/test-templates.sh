@@ -35,6 +35,7 @@ expect_failure 'HatchBroken: quint run failed' bash check.sh
 simulate HatchMain
 bash check.sh >result.log 2>&1 || { cat result.log >&2; exit 1; }
 echo 'Accepted: guarded terminal idle'
+expect_failure 'too rare for the miss chance' env MISS_CHANCE=0.00001 bash check.sh
 sed '/^echo "All Quint checks passed."/i\
 counterexample Hatch.qnt HatchBroken unknownInvariant\
 ' check.sh >wrong-invariant.sh
@@ -75,6 +76,14 @@ bash verify-replay.sh "$OUT/manifest.txt" python3 replay.py "$OUT" "${REPLAY_FIL
 ENTRYPOINT
 bash commit-check.sh >result.log 2>&1 || { cat result.log >&2; exit 1; }
 tail -1 result.log
+find "$OUT" -type f -exec cksum {} + | sort >corpus.before
+RATES=50 bash generate-traces.sh >result.log 2>&1 || { cat result.log >&2; exit 1; }
+grep -Fq 'HatchReplay: 2 traces: no observation to reach' result.log
+find "$OUT" -type f -exec cksum {} + | sort | diff corpus.before -
+echo 'Accepted: a rate run leaves out mapped observations and writes no traces'
+command cp -f "$skill/templates/generate-traces.sh" rates.sh
+printf 'generate Hatch.qnt HatchReplay hatch 2 4\nwrite_manifest\n' >>rates.sh
+expect_failure 'over the miss chance: HatchReplay' env RATES=50 bash rates.sh
 expect_failure 'Quint replay receipts do not match the manifest' env REPLAY_FILTER='hatch/*.itf.json' bash commit-check.sh
 grep -Fq -- '-hatch-scenarios/closesTest.itf.json' result.log
 expect_failure 'closesTest.itf.json: close disagrees at state 1' env MUTATE_CLOSE=1 bash commit-check.sh

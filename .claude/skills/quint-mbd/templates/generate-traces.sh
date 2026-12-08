@@ -23,6 +23,14 @@
 # (default 20) and STEPS (default 40) set the defaults for every instance.
 # Set CHECK_REPLAY_COVERAGE=0 for live exploration only. The fixed corpus
 # must still pass with coverage enabled. VERBOSE=1 prints the random coverage.
+#
+# RATES=SAMPLES makes a rate run, which writes no traces. For each `generate`
+# line, a run of SAMPLES traces measures how often its random traces reach
+# each observation that the line does not map to a scenario. The script then
+# prints the chance that the traces of the line miss one of these
+# observations, and the number of traces that meets the miss chance in
+# miss-chance.sh. It fails when a line does not meet the miss chance. Put
+# each printed line as a comment above its `generate` line.
 set -euo pipefail
 shopt -s nullglob
 cd "$(dirname "$0")"
@@ -33,11 +41,13 @@ SEED=${SEED:-1}
 TRACES=${TRACES:-20}
 STEPS=${STEPS:-40}
 CHECK_REPLAY_COVERAGE=${CHECK_REPLAY_COVERAGE:-1}
+RATES=${RATES:-0}
 written_scenarios=()
 scenario_files=()
 scenario_modules=()
 generated=()
-rm -f "$OUT/manifest.txt"
+over_miss_chance=()
+if [[ $RATES == 0 ]]; then rm -f "$OUT/manifest.txt"; fi
 
 # fail FOLDER MESSAGE: delete the traces in FOLDER, then stop.
 fail() {
@@ -58,13 +68,42 @@ strip() {
 }
 
 write_manifest() {
+  if [[ $RATES != 0 ]]; then
+    [[ -z ${over_miss_chance[*]-} ]] || { echo "FAIL: over the miss chance: ${over_miss_chance[*]}"; exit 1; }
+    return
+  fi
   [[ -n ${generated[*]-} ]] || { echo 'No replay traces were generated' >&2; exit 1; }
   printf '%s\n' "${generated[@]}" | LC_ALL=C sort > "$OUT/manifest.txt.tmp"
   mv "$OUT/manifest.txt.tmp" "$OUT/manifest.txt"
 }
 
+# rates FILE MODULE FOLDER [TRACES] [STEPS] [OBSERVATION=FOLDER/TEST ...]:
+# the rate run of one `generate` line.
+rates() {
+  local file=$1 main=$2 traces=${4:-$TRACES} steps=${5:-$STEPS} output counts assignment line
+  if [ "$#" -ge 5 ]; then shift 5; else set --; fi
+  if ! output=$(quint run "$file" --main="$main" --seed="$SEED" \
+    --max-steps="$steps" --max-samples="$RATES" 2>&1); then
+    echo "$output"
+    echo "FAIL: $main: quint run failed"
+    exit 1
+  fi
+  counts=$(awk '$2 == "was" && $3 == "observed" && $4 == "in" && $5 ~ /^[0-9]+$/ { print $1, $5 }' <<<"$output")
+  for assignment in "$@"; do
+    counts=$(awk -v name="${assignment%%=*}" '$1 != name' <<<"$counts")
+  done
+  if ! line=$(bash miss-chance.sh "$RATES" "$traces" <<<"$counts"); then
+    over_miss_chance+=("$main")
+  fi
+  echo "$main: $line"
+}
+
 # generate FILE MODULE FOLDER [TRACES] [STEPS] [OBSERVATION=FOLDER/TEST ...]
 generate() {
+  if [[ $RATES != 0 ]]; then
+    rates "$@"
+    return
+  fi
   local file=$1 main=$2 dir="$OUT/$3" traces=${4:-$TRACES} steps=${5:-$STEPS} output
   local counts name count assignment scenario i min initial found
   local -a missing=()
@@ -129,6 +168,7 @@ generate() {
 
 # scenarios FILE MODULE FOLDER [REQUIRED_TEST ...]
 scenarios() {
+  if [[ $RATES != 0 ]]; then return; fi
   local file=$1 main=$2 folder=$3 dir="$OUT/$3" output f test_name
   shift 3
   rm -rf "$dir"
@@ -163,7 +203,9 @@ scenarios() {
   echo "Wrote $(find "$dir" -name '*.itf.json' | wc -l | tr -d ' ') scenario traces to $dir"
 }
 
-# One line for each replayed instance, and for each test module to replay:
+# One line for each replayed instance, and for each test module to replay.
+# Above each `generate` line, a comment holds the line that the rate run
+# printed for it.
 # generate Queue.qnt QueueCap3 queue
 # generate HashMap.qnt HashMapSmall hashmap 20 60
 # scenarios HashMap_test.qnt HashMap_test hashmap-scenarios growsTwiceTest

@@ -17,10 +17,10 @@ The rules in SKILL.md apply. Also:
 - The project already has the Quint checks that the setup workflow makes:
   - `quint/check.sh` and `quint/generate-traces.sh`,
   - a replay core, and one replay suite for each spec,
-  - the build tasks `quintCheck`, `quintTraces`, `quintTraceTest` and `quintLiveTest`. The build tool can spell these names in its own style, such as `just quint-check`. Find them in the build configuration.
+  - the build tasks `quintCheck`, `quintTraces`, `quintTraceRates`, `quintTraceTest` and `quintLiveTest`. The build tool can spell these names in its own style, such as `just quint-check`. Find them in the build configuration.
 - Check the tools before stage 1: `quint`, `jq`, and the build tool and toolchain of the project. If the project has a doctor task, use it.
 - Run the tools through the build tasks, because the build tasks find them. Keep `PATH` as it is.
-- Run every check through a build task: `quintCheck`, `quintTraces`, `quintTraceTest`, the commit check, and the mutation task if the project has one.
+- Run every check through a build task: `quintCheck`, `quintTraces`, `quintTraceRates`, `quintTraceTest`, the commit check, and the mutation task if the project has one.
 - The specs, traces and tests of the existing docs must still pass. A committed trace can change only when the spec change for this doc causes the change.
 
 ## Stage 1: clarify
@@ -58,16 +58,16 @@ Follow the spine of the quint:quint-modeling skill, the shapes in PATTERNS.md, a
 3. Add the instance to `INSTANCES` in `quint/check.sh`.
 4. Add `generate` and `scenarios` lines to `quint/generate-traces.sh`. Cover each required observation with the fixed random corpus or a named scenario that asserts it. See [trace replay](REPLAY.md#steps).
 5. Put each disabled behaviour that the code must still reject in a `params` set. The driver replays that set, as `checkRejected` does in an existing driver.
-6. Run `quintCheck` until it passes: the typecheck, the scenario tests, no violation, every observation above 0%, and no deadlock.
+6. Run `quintCheck` until it passes: the typecheck, the scenario tests, no violation, every observation reached often enough for the miss chance, and no deadlock.
 7. Put one mutation in the spec, and make sure that `quintCheck` fails. Then revert the mutation.
 
 Stage 2 is done when `quintCheck` passes, and the spec mutation made it fail.
 
 ## Stage 3: traces
 
-Run `quintTraces`. The script fails for any required observation with neither random coverage nor a generated named scenario. Use the project's trace policy for generated or committed files. In stage 4, confirm the replay task actually executes those named scenarios.
+Run `quintTraceRates`. For each new `generate` line, and for each line that it fails, set the count or the weights, and put the line that it printed as a comment above the `generate` line. Then run `quintTraces`. The script fails for any required observation with neither random coverage nor a generated named scenario. Use the project's trace policy for generated or committed files. In stage 4, confirm the replay task actually executes those named scenarios.
 
-Stage 3 is done when `quintTraces` passes.
+Stage 3 is done when `quintTraceRates` and `quintTraces` pass.
 
 ## Stage 4: code
 
@@ -104,6 +104,7 @@ Stage 5 is done when the intended replay or focused production tests catch the m
 3. Give the user a report with:
    - the assumptions that you asked about, and the answers,
    - for each spec, its invariants, and for each observation the percentage of the simulation runs and of the replay traces that reached it,
+   - the line that the rate run printed for each new or changed `generate` line,
    - the table of mutations, with these columns: mutation, unit tests, replay,
    - the seed and the result of each live run,
    - the result of the commit check,

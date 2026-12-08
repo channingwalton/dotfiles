@@ -7,11 +7,12 @@
 #    definition after every step, and counts the traces that reach each
 #    `observation` definition. The run fails when Quint finds a violation,
 #    when no invariant is checked, when no observation is counted, when an
-#    observation is reached in 0 traces, or when a trace ends before STEPS
-#    steps (a deadlock). A model that legitimately ends keeps running a
-#    no-op action guarded by its terminal state. A run of state 0 fails when
-#    an observation holds there: it would be reached in every trace, so it
-#    shows no branch. `quint run` exits with 0 for most of these failures, so
+#    observation is reached in 0 traces, when the observations are too rare
+#    for the miss chance in miss-chance.sh (another seed could miss one), or
+#    when a trace ends before STEPS steps (a deadlock). A model that
+#    legitimately ends keeps running a no-op action guarded by its terminal
+#    state. A run of state 0 fails when an observation holds there: it would
+#    be reached in every trace, so it shows no branch. `quint run` exits with 0 for most of these failures, so
 #    the script reads its output.
 # 4. Simulate each instance in COUNTEREXAMPLES with only the named invariants.
 #    The run fails when the output has no `[violation]` line. A non-zero exit
@@ -76,7 +77,7 @@ done
 
 # simulate FILE MODULE
 simulate() {
-  local file=$1 main=$2 output min
+  local file=$1 main=$2 output min counts line
   echo "== simulate $main"
   if ! output=$(quint run "$file" --main="$main" --seed="$SEED" --max-steps="$STEPS" --max-samples="$SAMPLES" 2>&1); then
     echo "$output"
@@ -86,6 +87,11 @@ simulate() {
   if ! grep -q '^Checked invariants:' <<<"$output"; then fail "$main: no invariant was checked"; fi
   if ! grep -q 'was observed in' <<<"$output"; then fail "$main: no observation was counted"; fi
   if grep -q 'observed in 0 trace' <<<"$output"; then fail "$main: an observation was not reached"; fi
+  counts=$(awk '$2 == "was" && $3 == "observed" && $4 == "in" && $5 ~ /^[0-9]+$/ { print $1, $5 }' <<<"$output")
+  if ! line=$(bash miss-chance.sh "$SAMPLES" "$SAMPLES" <<<"$counts"); then
+    fail "$main: an observation is too rare for the miss chance: $line. Raise SAMPLES, or the weight of its branch."
+  fi
+  echo "$line"
   min=$(sed -n 's/^Trace length statistics:.*min=\([0-9]\{1,\}\).*/\1/p' <<<"$output")
   if [[ -z $min || $min -ne $((STEPS + 1)) ]]; then
     fail "$main: a trace has ${min:-an unknown number of} states, not $((STEPS + 1)). A step is disabled (a deadlock)."

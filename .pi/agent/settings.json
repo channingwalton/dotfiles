@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.7.0",
+  "lastChangelogVersion": "1.8.0",
   "theme": "dark",
   "defaultProvider": "openai-codex",
   "defaultModel": "gpt-6.1-sol",
@@ -13,6 +13,7 @@
   ],
   "defaultThinkingLevel": "high",
   "enabledModels": [
+    "mlx-community/Qwen4-35B-A3B-8bit",
     "openai-codex/gpt-6.1-sol:high",
     "TXP/Qwen/Qwen3.8-27B:high",
     "TXP/mlx-community/Qwen3.8-27B-8bit:high",
