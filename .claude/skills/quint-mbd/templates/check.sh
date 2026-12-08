@@ -22,7 +22,9 @@
 # one entry in INSTANCES.
 #
 # STEPS (default 30) and SAMPLES (default 10000) set the length and the
-# number of traces. SEED (default 1) makes the checks reproducible.
+# number of traces. SEED (default 1) makes the checks reproducible. When
+# QUINT_REPORT names a folder, the script keeps the output of each Quint run
+# there, for report.mjs.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -44,6 +46,19 @@ fail() {
   echo "FAIL: $*"
   exit 1
 }
+
+# keep NAME: when QUINT_REPORT names a folder, keep the input there as NAME,
+# for report.mjs.
+keep() {
+  if [[ -n ${QUINT_REPORT-} ]]; then
+    mkdir -p "$QUINT_REPORT"
+    cat >"$QUINT_REPORT/$1"
+  else
+    cat >/dev/null
+  fi
+}
+
+if [[ -n ${QUINT_REPORT-} ]]; then rm -f "$QUINT_REPORT"/{test,simulate,counterexample}.*.txt; fi
 
 specs=()
 tests=()
@@ -71,7 +86,12 @@ for f in ${tests[@]+"${tests[@]}"}; do
   # shellcheck disable=SC2013 # a module name is one word
   for m in $(sed -n 's/^[[:space:]]*module[[:space:]]\{1,\}\([A-Za-z0-9_]\{1,\}\).*/\1/p' "$f"); do
     echo "== test $f $m"
-    quint test "$f" --main="$m" --seed="$SEED" --max-samples="$SAMPLES"
+    if ! output=$(quint test "$f" --main="$m" --seed="$SEED" --max-samples="$SAMPLES" 2>&1); then
+      echo "$output"
+      fail "$f: quint test of $m failed"
+    fi
+    echo "$output"
+    printf '# test %s %s\n%s\n' "$f" "$m" "$output" | keep "test.$m.txt"
   done
 done
 
@@ -92,6 +112,7 @@ simulate() {
     fail "$main: an observation is too rare for the miss chance: $line. Raise SAMPLES, or the weight of its branch."
   fi
   echo "$line"
+  printf '# simulate %s %s %s %s %s\n%s\n' "$file" "$main" "$SAMPLES" "$STEPS" "$SEED" "$output" | keep "simulate.$main.txt"
   min=$(sed -n 's/^Trace length statistics:.*min=\([0-9]\{1,\}\).*/\1/p' <<<"$output")
   if [[ -z $min || $min -ne $((STEPS + 1)) ]]; then
     fail "$main: a trace has ${min:-an unknown number of} states, not $((STEPS + 1)). A step is disabled (a deadlock)."
@@ -117,6 +138,7 @@ counterexample() {
     fail "$main: expected a violation of $invariants, but found none"
   fi
   echo "[ok] Violation found, as expected."
+  printf '# counterexample %s %s %s\n%s\n' "$file" "$main" "$invariants" "$output" | keep "counterexample.$main.${invariants//,/-}.txt"
 }
 
 for i in ${INSTANCES[@]+"${INSTANCES[@]}"}; do

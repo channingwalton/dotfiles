@@ -17,7 +17,7 @@ The rules in SKILL.md apply. Also:
 - The project already has the Quint checks that the setup workflow makes:
   - `quint/check.sh` and `quint/generate-traces.sh`,
   - a replay core, and one replay suite for each spec,
-  - the build tasks `quintCheck`, `quintTraces`, `quintTraceRates`, `quintTraceTest` and `quintLiveTest`. The build tool can spell these names in its own style, such as `just quint-check`. Find them in the build configuration.
+  - the build tasks `quintCheck`, `quintTraces`, `quintTraceRates`, `quintTraceTest` and `quintLiveTest`, and `quintReport` if the project has it. The build tool can spell these names in its own style, such as `just quint-check`. Find them in the build configuration.
 - Check the tools before stage 1: `quint`, `jq`, and the build tool and toolchain of the project. If the project has a doctor task, use it.
 - Run the tools through the build tasks, because the build tasks find them. Keep `PATH` as it is.
 - Run every check through a build task: `quintCheck`, `quintTraces`, `quintTraceRates`, `quintTraceTest`, the commit check, and the mutation task if the project has one.
@@ -101,13 +101,15 @@ Stage 5 is done when the intended replay or focused production tests catch the m
 
 1. Update `quint/README.md`: the row of the spec in the table, the notes about the replay, what the spec does not cover, and the assumptions.
 2. If the root `README.md` lists the API, update it.
-3. Give the user a report with:
+3. If the project has `quintReport`, run it.
+4. Give the user a report with:
    - the assumptions that you asked about, and the answers,
    - for each spec, its invariants, and for each observation the percentage of the simulation runs and of the replay traces that reached it,
    - the line that the rate run printed for each new or changed `generate` line,
    - the table of mutations, with these columns: mutation, unit tests, replay,
    - the seed and the result of each live run,
    - the result of the commit check,
+   - the path of the report page, if step 3 made one,
    - what the work does not cover, and the next doc that you recommend.
 
 ## When to stop and ask

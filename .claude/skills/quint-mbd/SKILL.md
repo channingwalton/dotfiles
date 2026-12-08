@@ -9,7 +9,7 @@ argument-hint: "[scope | docs/NNN.md]"
 
 Each spec is an executable Quint model of one component, and the code follows its spec. Random runs of the spec replay on the real code, so that the build fails when the code and its spec disagree. This skill has two workflows:
 
-- **Setup** ([SETUP.md](SETUP.md)): build a spec for each stateful component that exists, and add the check scripts, the trace replay, the build tasks and the documentation. When the checks exist, extend them.
+- **Setup** ([SETUP.md](SETUP.md)): build a spec for each stateful component that exists, and add the check scripts, the trace replay, the build tasks, the report and the documentation. When the checks exist, extend them.
 - **Spec to code** ([SPEC-TO-CODE.md](SPEC-TO-CODE.md)): take a requirements doc to a spec, then to code that agrees with the spec. This workflow needs the checks that setup makes.
 
 ## Choose the workflow

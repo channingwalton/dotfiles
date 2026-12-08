@@ -31,6 +31,9 @@
 # observations, and the number of traces that meets the miss chance in
 # miss-chance.sh. It fails when a line does not meet the miss chance. Put
 # each printed line as a comment above its `generate` line.
+#
+# When QUINT_REPORT names a folder, the script keeps the output of each Quint
+# run there, for report.mjs.
 set -euo pipefail
 shopt -s nullglob
 cd "$(dirname "$0")"
@@ -48,6 +51,21 @@ scenario_modules=()
 generated=()
 over_miss_chance=()
 if [[ $RATES == 0 ]]; then rm -f "$OUT/manifest.txt"; fi
+
+# keep NAME: when QUINT_REPORT names a folder, keep the input there as NAME,
+# for report.mjs.
+keep() {
+  if [[ -n ${QUINT_REPORT-} ]]; then
+    mkdir -p "$QUINT_REPORT"
+    cat >"$QUINT_REPORT/$1"
+  else
+    cat >/dev/null
+  fi
+}
+
+if [[ -n ${QUINT_REPORT-} ]]; then
+  if [[ $RATES == 0 ]]; then rm -f "$QUINT_REPORT"/{generate,scenarios}.*.txt; else rm -f "$QUINT_REPORT"/rates.*.txt; fi
+fi
 
 # fail FOLDER MESSAGE: delete the traces in FOLDER, then stop.
 fail() {
@@ -92,10 +110,13 @@ rates() {
   for assignment in "$@"; do
     counts=$(awk -v name="${assignment%%=*}" '$1 != name' <<<"$counts")
   done
+  local status=ok
   if ! line=$(bash miss-chance.sh "$RATES" "$traces" <<<"$counts"); then
     over_miss_chance+=("$main")
+    status=over
   fi
   echo "$main: $line"
+  printf '# rates %s %s %s %s\n%s\n' "$file" "$main" "$traces" "$status" "$line" | keep "rates.$main.txt"
 }
 
 # generate FILE MODULE FOLDER [TRACES] [STEPS] [OBSERVATION=FOLDER/TEST ...]
@@ -104,10 +125,11 @@ generate() {
     rates "$@"
     return
   fi
-  local file=$1 main=$2 dir="$OUT/$3" traces=${4:-$TRACES} steps=${5:-$STEPS} output
-  local counts name count assignment scenario i min initial found
+  local file=$1 main=$2 folder=$3 dir="$OUT/$3" traces=${4:-$TRACES} steps=${5:-$STEPS} output
+  local counts name count assignment scenario i min initial found mappings
   local -a missing=()
   if [ "$#" -ge 5 ]; then shift 5; else set --; fi
+  mappings="$*"
   # Delete the old traces: a smaller run leaves old files with higher numbers.
   rm -rf "$dir"
   mkdir -p "$dir"
@@ -163,6 +185,8 @@ generate() {
   set -- "$dir"/trace_*.itf.json
   [[ $# == "$traces" ]] || fail "$dir" "$main: expected $traces random traces, got $#"
   strip "$dir"
+  printf '# generate %s %s %s %s %s %s %s\n%s\n' "$file" "$main" "$folder" "$traces" "$steps" "$SEED" "$mappings" "$output" |
+    keep "generate.$main.txt"
   echo "Wrote $(find "$dir" -name '*.itf.json' | wc -l | tr -d ' ') traces of $steps steps to $dir"
 }
 
@@ -171,6 +195,7 @@ scenarios() {
   if [[ $RATES != 0 ]]; then return; fi
   local file=$1 main=$2 folder=$3 dir="$OUT/$3" output f test_name
   shift 3
+  printf '# scenarios %s %s %s %s\n' "$file" "$main" "$folder" "$*" | keep "scenarios.$main.txt"
   rm -rf "$dir"
   mkdir -p "$dir"
   if ! output=$(quint test "$file" --main="$main" --seed="$SEED" \

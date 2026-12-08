@@ -24,7 +24,7 @@ The rules in SKILL.md apply. Also:
 
 ## Phase 1: plan
 
-1. List the Quint work that exists: the specs in `quint/`, the two scripts, the replay core or the ITF decoder, the replay suites, the build tasks and the CI steps. Compare each part with this skill: each script with its template, each spec with phase 2, and the replay core and each replay suite with REPLAY.md. List each gap, and propose a fix for it.
+1. List the Quint work that exists: the specs in `quint/`, the scripts, the report generator, the replay core or the ITF decoder, the replay suites, the build tasks and the CI steps. Compare each part with this skill: each script and the report generator with its template, each spec with phase 2, and the replay core and each replay suite with REPLAY.md. List each gap, and propose a fix for it.
 2. List each stateful component that has no spec: a data structure, a state machine, a protocol, or a class with a lock. For each one, give:
    - the source file,
    - the fields that hold its state,
@@ -103,30 +103,31 @@ Phase 4 is done when every required observation is covered by the fixed random t
 
 ## Phase 5: build integration
 
-If the build tool already has these tasks, keep them, and check that the replay-suite filter of `quintTraceTest` selects the new suites. Otherwise, add these tasks or targets to the build tool. Make sure that the build tool does not cache them, because they run scripts that it cannot see into. In sbt 2, put the body of each task in `Def.uncached { ... }`.
+If `quint/report.mjs` does not exist, copy `templates/report.mjs` there. If the build tool already has these tasks, keep them, and check that the replay-suite filter of `quintTraceTest` selects the new suites. Otherwise, add these tasks or targets to the build tool. Make sure that the build tool does not cache them, because they run scripts that it cannot see into. In sbt 2, put the body of each task in `Def.uncached { ... }`.
 
 - `quintCheck` runs `quint/check.sh`.
 - `quintTraces` runs `quint/generate-traces.sh`.
 - `quintTraceTest` runs `quintTraces`, then only the replay suites through the manifest and receipt check.
 - `quintTraceRates` runs `quint/generate-traces.sh` with `RATES=5000`. It writes no traces.
-- `quintLiveTest` takes the seed from `QUINT_SEED`, or picks a random seed, and prints it. It runs `quint/generate-traces.sh` with `SEED` set to the seed and `OUT` set to a new temporary folder, then runs only the replay suites with `QUINT_TRACES` set to that folder. When it fails, it prints the seed again, with the command that repeats the run.
+- `quintLiveTest` takes the seed from `QUINT_SEED`, or picks a random seed, and prints it. It runs `quint/generate-traces.sh` with `SEED` set to the seed and `OUT` set to a new temporary folder, then runs only the replay suites with `QUINT_TRACES` set to that folder. When it fails, it prints the seed again, with the command that repeats the run. When it ends, passed or failed, it adds the line `SEED<tab>YYYY-MM-DD HH:MM<tab>passed|failed` to `live-runs.tsv` in the report folder.
+- `quintReport` runs `quintCheck`, `quintTraceTest` and `quintTraceRates` with `QUINT_REPORT` set to the report folder, a folder in the build output such as `target/quint-report`. Each script then keeps the output of its Quint runs there. Then the task runs `node quint/report.mjs` with the same `QUINT_REPORT`, which writes `index.html` in that folder: each spec with its definitions, source and results, and the live runs.
 
-Add `quintCheck` and `quintTraceTest` to the commit check. Run `quintLiveTest` and `quintTraceRates` on demand, outside the commit check: the traces of a live run change on each run, and a rate run simulates each replay instance 5,000 times.
+Add `quintCheck` and `quintTraceTest` to the commit check. Run `quintLiveTest`, `quintTraceRates` and `quintReport` on demand, outside the commit check: the traces of a live run change on each run, a rate run simulates each replay instance 5,000 times, and the report runs the other checks again.
 
 If CI can install Quint and `jq`, pin Quint to the same version locally and in CI. Run `quintCheck` and generate the fixed corpus from the current specs before replay. For committed traces, also check `git diff --exit-code` on the trace folder. For generated traces, start with an empty trace output folder. If CI can only replay committed traces, document that CI does not verify that they agree with the specs.
 
-Run the actual commit check with its receipt comparison. In a temporary copy, exercise the phase 3 failure conditions and repeat the replay-instance checks for deadlocks and initial observations. Verify that a mapped scenario taking the wrong path fails generation. After a complete replay run, filter out a whole suite and run again: fresh receipts must report the omitted traces even though the runner passes the selected tests. Confirm a valid terminal run passes. Use `bash scripts/test-templates.sh` relative to the skill folder for a working example with real Quint, `jq` and Python 3. Adapt the probes to the project's tasks and test runner.
+Run `quintReport`, and open the page. Check that each spec has its section, and that the results agree with the output of the tasks. Run the actual commit check with its receipt comparison. In a temporary copy, exercise the phase 3 failure conditions and repeat the replay-instance checks for deadlocks and initial observations. Verify that a mapped scenario taking the wrong path fails generation. After a complete replay run, filter out a whole suite and run again: fresh receipts must report the omitted traces even though the runner passes the selected tests. Confirm a valid terminal run passes. Use `bash scripts/test-templates.sh` relative to the skill folder for a working example with real Quint, `jq` and Python 3. Adapt the probes to the project's tasks and test runner.
 
 ## Phase 6: documentation
 
-If `quint/README.md` exists, keep its content, and add the new specs to each section: a row in the table, the new cases in the diagram, and what the new specs do not cover. Otherwise, write `quint/README.md` with these sections:
+If `quint/README.md` exists, keep its content, and add the new specs to each section: a row in the table, the new cases in the diagram, and what the new specs do not cover. Otherwise, write `quint/README.md` with a title, a first paragraph that says what the specs are for, and these sections. The report shows the README as its guide: it puts the sections that `AFTER_SPECS` in `quint/report.mjs` names after the specs, and the others before them. If the README uses other titles, set `AFTER_SPECS` to match.
 
-- How to run the checks, and the tools that they need: Quint 0.35 or later, and `jq` for the traces.
-- How the replay works, with a Mermaid diagram: the random traces, the scenario traces, and the live run with `quintLiveTest`. Say how to repeat a failed live run with `QUINT_SEED`.
-- The miss chance, what a miss costs, and how `quintTraceRates` sets each trace count.
-- A table with these columns: spec, source file, abstract model, main invariants.
-- What the specs do not cover, for example exceptions, hash functions, the memory model and performance.
-- The update procedure:
+- **Run the checks**: each task, with what it does, and the tools that they need: Quint 0.35 or later, `jq` for the traces, and Node.js for the report.
+- **How the replay works**: a Mermaid diagram of the random traces, the scenario traces, and the live run with `quintLiveTest`. Say how to repeat a failed live run with `QUINT_SEED`.
+- **The miss chance**: what a miss costs, and how `quintTraceRates` sets each trace count.
+- **The specs**: a table with these columns: spec, source file, abstract model, main invariants.
+- **What the specs do not cover**: for example exceptions, hash functions, the memory model and performance.
+- **Update procedure**:
   1. Change the spec before you change the code.
   2. Run `quint/check.sh`.
   3. Change the code, and run the commit check. It writes the traces again.
@@ -143,4 +144,5 @@ Give the user:
 - the production boundary and mutation results from phase 4,
 - the seed and the result of each live run,
 - the result of the commit check,
+- the path of the report page,
 - what the specs do not cover, and what you recommend next.

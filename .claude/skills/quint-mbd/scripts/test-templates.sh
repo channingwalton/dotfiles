@@ -5,7 +5,7 @@ skill=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 command cp -f "$skill"/fixtures/replay/* "$work/"
-command cp -f "$skill"/templates/*.sh "$work/"
+command cp -f "$skill"/templates/*.sh "$skill"/templates/report.mjs "$work/"
 cd "$work"
 export SAMPLES=8 STEPS=4 SEED=1 OUT="$work/traces" CHECK_REPLAY_COVERAGE=1
 
@@ -81,6 +81,25 @@ RATES=50 bash generate-traces.sh >result.log 2>&1 || { cat result.log >&2; exit 
 grep -Fq 'HatchReplay: 2 traces: no observation to reach' result.log
 find "$OUT" -type f -exec cksum {} + | sort | diff corpus.before -
 echo 'Accepted: a rate run leaves out mapped observations and writes no traces'
+# The report reads what the scripts keep in QUINT_REPORT, and nothing else.
+[[ ! -e report ]] || { echo 'Expected no kept output without QUINT_REPORT' >&2; exit 1; }
+export QUINT_REPORT="$work/report"
+{ bash commit-check.sh && bash counterexample.sh && RATES=50 bash generate-traces.sh && node report.mjs; } >result.log 2>&1 ||
+  { cat result.log >&2; exit 1; }
+for text in 'id="spec-Hatch-qnt"' '<code>HatchBroken</code> breaks neverCloses' \
+  '<code>reachedClosed</code>' '<code>closesTest</code>' 'meets the miss chance'; do
+  grep -Fq "$text" report/index.html || { echo "Expected in the report: $text" >&2; exit 1; }
+done
+if grep -Fq 'badge bad' report/index.html; then
+  echo 'Expected no failure in the report of a passing run' >&2
+  exit 1
+fi
+echo 'Accepted: the report of a passing run'
+MUTATE_CLOSE=1 bash commit-check.sh >result.log 2>&1 && { echo 'Expected a failed replay' >&2; exit 1; }
+node report.mjs >result.log 2>&1 || { cat result.log >&2; exit 1; }
+grep -Fq '0 of 3 traces replayed' report/index.html || { echo 'Expected the failed replay in the report' >&2; exit 1; }
+unset QUINT_REPORT
+echo 'Accepted: the report of a failed replay'
 command cp -f "$skill/templates/generate-traces.sh" rates.sh
 printf 'generate Hatch.qnt HatchReplay hatch 2 4\nwrite_manifest\n' >>rates.sh
 expect_failure 'over the miss chance: HatchReplay' env RATES=50 bash rates.sh
