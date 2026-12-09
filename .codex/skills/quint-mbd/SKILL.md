@@ -28,5 +28,5 @@ Then read the file of that workflow, and do its steps.
 - Check with `quint run`. Exhaustive model checking (`quint verify`) is outside this work.
 - A green build is evidence only for the specs and traces it actually ran. Use the acceptance checks in [SETUP.md](SETUP.md#phase-5-build-integration) for existing and new build tasks.
 - Change the production code only to implement a requirements doc, never to make it testable. The one other change is a mutation (a fault put in on purpose to test a check). Revert each mutation at once.
-- Use `command cp -f` (not `cp`) and `sed -i ''` (BSD) when you script file operations.
+- Use `command cp -f` and `command mv -f` (not `cp` and `mv`) when you script file operations. To change a file in a script, write a temporary file and move it over the original, because `sed -i` differs between BSD and GNU.
 - Leave the commit to the user.

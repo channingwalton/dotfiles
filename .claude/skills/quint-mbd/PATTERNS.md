@@ -26,6 +26,8 @@ Write `quint/<Component>.qnt` and `quint/<Component>_test.qnt`. When specs exist
 - For a model that ends, an idle action that its terminal state guards and that keeps every variable, so that every trace has the full length. The replay calls nothing for it, and still compares the state.
 - Scenario tests (`run` definitions) that follow the existing unit tests of the component, as [Scenario tests](#scenario-tests) shows.
 
+Put a module that several specs share in a subfolder, such as `quint/lib/`, and import it with a relative path. The check script and the report read only the top level of `quint/`, and treat each file there as a spec.
+
 Use `observation` definitions in place of the `--witnesses` checks of the quint:quint-modeling skill: the check scripts read the counts that `quint run` gives for them.
 
 A built-in name, such as `size`, `length`, `append`, `put`, `tail` or `item`, cannot be a definition name (error QNT101). Add a prefix.

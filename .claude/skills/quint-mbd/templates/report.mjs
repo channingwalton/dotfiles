@@ -5,8 +5,9 @@
 // that `quint parse` and `quint docs` find, with its source, and the results
 // of the last run of each check. check.sh, generate-traces.sh and
 // verify-replay.sh keep those results in FOLDER when QUINT_REPORT names it,
-// so run them first with the same QUINT_REPORT. The README of this folder
-// gives the overview and the guide. Needs `quint` on PATH, and no packages.
+// so run them first with the same QUINT_REPORT. A relative FOLDER is relative
+// to the working directory. The README of this folder gives the overview and
+// the guide. Needs `quint` on PATH, and no packages.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,6 +23,9 @@ const REPORT = resolve(process.env.QUINT_REPORT);
 // The README sections that the page puts after the specs. The other sections
 // come before the specs, in the order of the README.
 const AFTER_SPECS = ["Run the checks", "What the specs do not cover", "Update procedure"];
+// The command that runs the live test task of the project. Set it to the
+// command of this project, such as `sbt quintLiveTest` or `just quint-live-test`.
+const LIVE_TEST_COMMAND = "quintLiveTest";
 // The README's diagram. The page works without it: the diagram source shows.
 const MERMAID = {
   src: "https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.min.js",
@@ -207,12 +211,36 @@ const results = {
   expected: lines("expected.txt"),
   replayed: new Set(lines("replayed.txt")),
   live: lines("live-runs.tsv").map((l) => l.split("\t")),
+  // The failure message of the last run of each script, or "" when it passed.
+  checkFailure: lines("check-failure.txt").join(" "),
+  generateFailure: lines("generate-failure.txt").join(" "),
 };
+
+// check.sh ends the header line of each kept file with the status of the
+// run: ok or failed.
+const ok = (r) => r.args.at(-1) === "ok";
+// check.sh deletes every kept file at its start, and stops at its first
+// failure. So a check of check.sh with no kept result did not run when
+// check.sh failed, or when check.sh kept no result at all.
+const checkKept = results.tests.length + results.simulations.length + results.counterexamples.length > 0;
+const notRun = (list) => list.length === 0 && (results.checkFailure !== "" || !checkKept);
+// verify-replay.sh keeps expected.txt at its start, and generate-traces.sh
+// deletes it. So the replay of the current traces ran when the file exists.
+const replayRan = results.expected.length > 0;
+// The text after a failed result of a script: the failure stopped the script
+// there.
+const stoppedHere = (script, message) => (message ? ` <code>${script}</code> stopped here: ${esc(message)}` : "");
+// The result of the rate run of a replay instance.
+const rateRun = (rate) => ` Rate run: ${badge(rate.args[3] === "ok", "meets the miss chance", "over the miss chance")} ${esc(rate.body.trim())}.`;
+// The text before the summary when a script failed. Each script stops at its
+// first failure.
+const failure = (script, message) =>
+  message ? `<p>${badge(false)} <code>${script}</code> failed, so the checks after its failure did not run. The failure: ${esc(message)}</p>` : "";
 
 function testResults(body) {
   const out = new Map();
   for (const m of body.matchAll(/^\s+ok (\S+) passed/gm)) out.set(m[1], "passed");
-  for (const m of body.matchAll(/^\s+\d+\) (\S+)/gm)) out.set(m[1], "failed");
+  for (const m of body.matchAll(/^\s+\d+\) (\S+) failed/gm)) out.set(m[1], "failed");
   return out;
 }
 
@@ -340,6 +368,39 @@ function specSection(spec, test) {
     `<p class="facts">${spec.modules.length} modules · ${invariants.length} invariants · ${observations.length} observations · ${actions.length} actions · ${tests.length} scenario tests</p>`,
   );
 
+  // The tables of invariants and observations. Each row holds a definition d
+  // and the module m that declares it. A definition of an instance module
+  // has a note that names the instance.
+  const isInstance = (m) => m.decls.some((d) => d.kind === "instance");
+  const nameWithModule = (m, d) => `${nameCell(file, d)}${isInstance(m) ? `<br><span class="note">in <code>${esc(m.name)}</code></span>` : ""}`;
+  // Whether the run r counts for a definition of module m: each instance has
+  // the definitions of a base module, but a definition of an instance module
+  // belongs to the runs of that module only.
+  const counts = (m, r) => !isInstance(m) || r.module === m.name;
+  const invariantTable = (rows) =>
+    table(
+      ["Invariant", "What it states", "Holds in", "Broken, as expected, in"],
+      rows.map(({ m, d }) => [
+        nameWithModule(m, d),
+        docCell(d),
+        [...sims.filter(ok), ...corpora].filter((r) => counts(m, r) && checkedInvariants(r.body).includes(d.name)).map((r) => `<code>${esc(r.module)}</code>`).join(", "),
+        counters.filter((r) => counts(m, r) && ok(r) && r.args[2] === d.name).map((r) => `<code>${esc(r.module)}</code>`).join(", "),
+      ]),
+    );
+  const observationTable = (rows) =>
+    table(
+      ["Observation", "What it shows", ...sims.map((r) => `Simulation<br><code>${esc(r.module)}</code>`), ...corpora.map((r) => `Replay<br><code>${esc(r.module)}</code>`), "Scenario"],
+      rows.map(({ m, d }) => [
+        nameWithModule(m, d),
+        docOrBody(m, d),
+        ...sims.map((r) => (counts(m, r) ? percent(observed(r.body).get(d.name)) : "–")),
+        ...corpora.map((r) => (counts(m, r) ? percent(observed(r.body).get(d.name)) : "–")),
+        corpora.filter((r) => counts(m, r)).flatMap((r) => mappings(r).filter((x) => x.name === d.name)).map((x) => `<code>${esc(x.test)}</code>`).join(", "),
+      ]),
+      "numbers",
+    );
+  const declared = (modules, qualifier) => modules.flatMap((m) => m.decls.filter((d) => d.qualifier === qualifier).map((d) => ({ m, d })));
+
   // What it models: the doc comment of each module.
   for (const m of spec.modules) {
     const instance = m.decls.find((d) => d.kind === "instance");
@@ -352,40 +413,15 @@ function specSection(spec, test) {
       const rows = m.decls.filter(select);
       if (rows.length) out.push(`<h4>${title}</h4>`, table(head, rows.map((d) => row(file, d))));
     }
-    const invs = m.decls.filter((d) => d.qualifier === "invariant");
-    if (invs.length) {
-      out.push("<h4>Invariants</h4>");
-      out.push(
-        table(
-          ["Invariant", "What it states", "Holds in", "Broken, as expected, in"],
-          invs.map((d) => [
-            nameCell(file, d),
-            docCell(d),
-            [...sims, ...corpora].filter((r) => checkedInvariants(r.body).includes(d.name)).map((r) => `<code>${esc(r.module)}</code>`).join(", "),
-            counters.filter((r) => r.args[2].split(",").includes(d.name)).map((r) => `<code>${esc(r.module)}</code>`).join(", "),
-          ]),
-        ),
-      );
-    }
-    const obs = m.decls.filter((d) => d.qualifier === "observation");
+    const invs = declared([m], "invariant");
+    if (invs.length) out.push("<h4>Invariants</h4>", invariantTable(invs));
+    const obs = declared([m], "observation");
     if (obs.length) {
       out.push("<h4>Observations</h4>");
       out.push(
         `<p class="note">The share of traces that reach each observation: in the simulation of the small instance, and in the random traces that the replay reads. A scenario covers an observation that the random traces cannot reach.</p>`,
       );
-      out.push(
-        table(
-          ["Observation", "What it shows", ...sims.map((r) => `Simulation<br><code>${esc(r.module)}</code>`), ...corpora.map((r) => `Replay<br><code>${esc(r.module)}</code>`), "Scenario"],
-          obs.map((d) => [
-            nameCell(file, d),
-            docOrBody(m, d),
-            ...sims.map((r) => percent(observed(r.body).get(d.name))),
-            ...corpora.map((r) => percent(observed(r.body).get(d.name))),
-            corpora.flatMap((r) => mappings(r).filter((x) => x.name === d.name)).map((x) => `<code>${esc(x.test)}</code>`).join(", "),
-          ]),
-          "numbers",
-        ),
-      );
+      out.push(observationTable(obs));
     }
     const others = m.decls.filter((d) => d.kind === "def" && ["val", "def", "puredef", "pureval"].includes(d.qualifier));
     if (others.length) {
@@ -404,10 +440,14 @@ function specSection(spec, test) {
         ["Instance", "Constants", "Used for"],
         instances.map((m) => {
           const d = m.decls.find((x) => x.kind === "instance");
+          // Each kept counterexample names one invariant.
+          const counter = counters.filter((r) => r.module === m.name);
+          const breaks = (list, verb) => (list.length ? [`counterexample: ${verb} ${list.map((r) => r.args[2]).join(", ")}`] : []);
           const uses = [
             ...sims.filter((r) => r.module === m.name).map((r) => `simulation: ${r.args[2]} traces of ${r.args[3]} steps`),
             ...corpora.filter((r) => r.module === m.name).map((r) => `replay: ${r.args[3]} random traces of ${r.args[4]} steps`),
-            ...counters.filter((r) => r.module === m.name).map((r) => `counterexample: breaks ${r.args[2].split(",").join(", ")}`),
+            ...breaks(counter.filter(ok), "breaks"),
+            ...breaks(counter.filter((r) => !ok(r)), "does not break"),
           ];
           return [
             `<a href="${lineLink(file, m.range?.start ?? 1)}"><code>${esc(m.name)}</code></a>${m.doc ? `<div class="doc">${markdown(m.doc)}</div>` : ""}`,
@@ -417,28 +457,50 @@ function specSection(spec, test) {
         }),
       ),
     );
+    // The invariants and observations that an instance module declares, such
+    // as an observation that only this instance can reach.
+    const instanceInvariants = declared(instances, "invariant");
+    if (instanceInvariants.length) out.push("<h4>Invariants of the instances</h4>", invariantTable(instanceInvariants));
+    const instanceObservations = declared(instances, "observation");
+    if (instanceObservations.length) out.push("<h4>Observations of the instances</h4>", observationTable(instanceObservations));
   }
 
   // The results of the checks of this spec.
   out.push("<h3>Results</h3>");
   const items = [];
   for (const r of sims) {
+    const run = `Simulation of <code>${esc(r.module)}</code>: ${esc(r.args[2])} traces of ${esc(r.args[3])} steps from seed ${esc(r.args[4] ?? "?")}`;
+    if (!ok(r)) {
+      items.push(`<li>${badge(false)} ${run}.${stoppedHere("check.sh", results.checkFailure)}</li>`);
+      continue;
+    }
     const miss = missLine(observed(r.body), r.args[2], r.args[2]);
     items.push(
-      `<li>${badge(true)} Simulation of <code>${esc(r.module)}</code>: ${esc(r.args[2])} traces of ${esc(r.args[3])} steps from seed ${esc(r.args[4] ?? "?")}, ${checkedInvariants(r.body).length} invariants held, ${observed(r.body).size} observations reached. Miss chance: ${esc(miss.line)}.</li>`,
+      `<li>${badge(true)} ${run}, ${checkedInvariants(r.body).length} invariants held, ${observed(r.body).size} observations reached. Miss chance: ${esc(miss.line)}.</li>`,
     );
   }
-  for (const r of counters) items.push(`<li>${badge(true, "found")} Counterexample: <code>${esc(r.module)}</code> breaks ${esc(r.args[2].split(",").join(", "))}, as expected.</li>`);
+  for (const r of counters) {
+    items.push(
+      ok(r)
+        ? `<li>${badge(true, "found")} Counterexample: <code>${esc(r.module)}</code> breaks ${esc(r.args[2])}, as expected.</li>`
+        : `<li>${badge(false, "found", "not found")} Counterexample: <code>${esc(r.module)}</code> does not break ${esc(r.args[2])}, but it must.${stoppedHere("check.sh", results.checkFailure)}</li>`,
+    );
+  }
   for (const r of corpora) {
     const folder = r.args[2];
     const want = results.expected.filter((p) => p.startsWith(`${folder}/`));
     const got = want.filter((p) => results.replayed.has(p));
     const rate = results.rates.find((x) => x.module === r.module);
-    items.push(
-      `<li>${badge(got.length === want.length && want.length > 0)} Replay of <code>${esc(r.module)}</code>: ${got.length} of ${want.length} random traces in <code>${esc(folder)}</code> replayed on the code.${
-        rate ? ` Rate run: ${badge(rate.args[3] === "ok", "meets the miss chance", "over the miss chance")} ${esc(rate.body.trim())}.` : ""
-      }</li>`,
-    );
+    const replay = replayRan
+      ? `${badge(got.length === want.length && want.length > 0)} Replay of <code>${esc(r.module)}</code>: ${got.length} of ${want.length} random traces in <code>${esc(folder)}</code> replayed on the code.`
+      : `Replay of <code>${esc(r.module)}</code>: ${esc(r.args[3])} random traces in <code>${esc(folder)}</code>. The replay did not run.`;
+    items.push(`<li>${replay}${rate ? rateRun(rate) : ""}</li>`);
+  }
+  // generate-traces.sh keeps the rates file of an instance after its rate
+  // run, and the generate file only when the instance passes. So a rates file
+  // with no generate file is the instance where the script stopped.
+  for (const rate of results.rates.filter((x) => x.file === file && !corpora.some((r) => r.module === x.module))) {
+    items.push(`<li>${badge(false)} Replay of <code>${esc(rate.module)}</code>.${rateRun(rate)}${stoppedHere("generate-traces.sh", results.generateFailure)}</li>`);
   }
   out.push(`<ul class="results">${items.join("\n")}</ul>`);
 
@@ -447,6 +509,11 @@ function specSection(spec, test) {
     const replayedModule = results.scenarios.find((r) => r.file === test.file);
     const folder = replayedModule?.args[2];
     const testResult = new Map(results.tests.filter((r) => r.file === test.file).flatMap((r) => [...testResults(r.body)].map(([n, v]) => [`${r.module}.${n}`, v])));
+    // The note that names the module of a test, only when it gives
+    // information: the test is not in the replayed module, or no module is
+    // replayed and the tests are in more than one module.
+    const testModules = new Set(tests.map((d) => d.module));
+    const moduleNote = (d) => (replayedModule ? d.module !== replayedModule.module : testModules.size > 1);
     out.push(`<h3>Scenario tests: <code>${esc(test.file)}</code></h3>`);
     for (const m of test.modules) if (m.doc) out.push(`<div class="doc">${markdown(m.doc)}</div>`);
     out.push(
@@ -457,7 +524,7 @@ function specSection(spec, test) {
           const replayed = folder && d.module === replayedModule.module && results.replayed.has(`${folder}/${d.name}.itf.json`);
           const covers = corpora.flatMap((r) => mappings(r).filter((x) => x.folder === folder && x.test === d.name)).map((x) => `<code>${esc(x.name)}</code>`);
           return [
-            `${nameCell(test.file, d)}${d.module !== replayedModule?.module ? `<br><span class="note">in <code>${esc(d.module)}</code></span>` : ""}`,
+            `${nameCell(test.file, d)}${moduleNote(d) ? `<br><span class="note">in <code>${esc(d.module)}</code></span>` : ""}`,
             docCell(d),
             result ? badge(result === "passed") : "–",
             replayed ? "yes" : "no",
@@ -528,23 +595,48 @@ function settings() {
 const settingGroups = settings();
 const setting = (name) => process.env[name] || settingGroups.flatMap((g) => g.values).find((v) => v.name === name)?.value;
 const missChance = setting("MISS_CHANCE") ?? "?";
+// The miss chance as a percentage. toPrecision removes the floating-point
+// error of the product: 0.07 * 100 is 7.000000000000001.
+const missPercent = Number((Number(missChance) * 100).toPrecision(12));
 
 const allTests = results.tests.flatMap((r) => [...testResults(r.body).values()]);
 const randomTraces = results.corpora.reduce((n, r) => n + Number(r.args[3]), 0);
 const replayedAll = results.expected.filter((p) => results.replayed.has(p)).length;
 const ratesOk = results.rates.filter((r) => r.args[3] === "ok").length;
 const liveOk = results.live.filter((r) => r[2] === "passed").length;
+const simulationsOk = results.simulations.filter(ok).length;
+const simulationRuns = `each ${esc(results.simulations[0]?.args[2] ?? "?")} traces of ${esc(results.simulations[0]?.args[3] ?? "?")} steps`;
+const counterexamplesOk = results.counterexamples.filter(ok).length;
+// A row of a check that check.sh runs: "not run" when check.sh stopped before it.
+const checkRow = (name, list, result, mark) => (notRun(list) ? [name, "not run", ""] : [name, result, mark]);
 const summary = table(
   ["Check", "Result", ""],
   [
-    ["Scenario tests", `${allTests.filter((t) => t === "passed").length} of ${allTests.length} passed`, badge(allTests.length > 0 && allTests.every((t) => t === "passed"))],
-    [
+    checkRow(
+      "Scenario tests",
+      results.tests,
+      `${allTests.filter((t) => t === "passed").length} of ${allTests.length} passed`,
+      badge(allTests.length > 0 && allTests.every((t) => t === "passed") && results.tests.every(ok)),
+    ),
+    checkRow(
       "Simulation",
-      `${results.simulations.length} instances, each ${esc(results.simulations[0]?.args[2] ?? "?")} traces of ${esc(results.simulations[0]?.args[3] ?? "?")} steps, every invariant held, every observation reached often enough`,
-      badge(results.simulations.length > 0),
-    ],
-    ["Counterexamples", `${results.counterexamples.length} found, as expected`, badge(true, "found")],
-    ["Replay", `${replayedAll} of ${results.expected.length} traces replayed on the code: ${randomTraces} random and ${results.expected.length - randomTraces} scenario traces`, badge(replayedAll === results.expected.length && replayedAll > 0)],
+      results.simulations,
+      simulationsOk === results.simulations.length
+        ? `${results.simulations.length} instances, ${simulationRuns}, every invariant held, every observation reached often enough`
+        : `${simulationsOk} of ${results.simulations.length} instances passed, ${simulationRuns}`,
+      badge(results.simulations.length > 0 && simulationsOk === results.simulations.length),
+    ),
+    checkRow(
+      "Counterexamples",
+      results.counterexamples,
+      counterexamplesOk === results.counterexamples.length
+        ? `${results.counterexamples.length} found, as expected`
+        : `${counterexamplesOk} of ${results.counterexamples.length} expected violations found`,
+      badge(counterexamplesOk === results.counterexamples.length, "found", "not found"),
+    ),
+    replayRan
+      ? ["Replay", `${replayedAll} of ${results.expected.length} traces replayed on the code: ${randomTraces} random and ${results.expected.length - randomTraces} scenario traces`, badge(replayedAll === results.expected.length && replayedAll > 0)]
+      : ["Replay", "not run", ""],
     ["Trace counts", results.rates.length ? `${ratesOk} of ${results.rates.length} replay instances have enough random traces for the miss chance` : "not run", results.rates.length ? badge(ratesOk === results.rates.length) : ""],
     ["Live runs", results.live.length ? `${liveOk} of ${results.live.length} recorded runs passed` : "none recorded", results.live.length ? badge(liveOk === results.live.length) : ""],
   ],
@@ -635,9 +727,9 @@ const page = `<!DOCTYPE html>
 <nav>${nav.map(([href, text]) => `<a href="${esc(href)}">${esc(text)}</a>`).join("\n")}</nav>
 <main>
 <h1>${inline(guide.title)}</h1>
-<p class="facts">Report made ${esc(made)} UTC with Quint ${esc(quintVersion)}, from the last run of each check. The miss chance is ${esc(Number(missChance) * 100)}%.</p>
+<p class="facts">Report made ${esc(made)} UTC with Quint ${esc(quintVersion)}, from the last run of each check. The miss chance is ${esc(missPercent)}%.</p>
 ${markdown(guide.intro)}
-<section id="results"><h2>Results</h2>${summary}</section>
+<section id="results"><h2>Results</h2>${failure("check.sh", results.checkFailure)}${failure("generate-traces.sh", results.generateFailure)}${summary}</section>
 <section id="settings"><h2>Settings</h2>
 <p>From <code>settings.sh</code>. An environment variable of the same name overrides a value for one run.</p>
 ${table(
@@ -653,23 +745,27 @@ ${front.map(section).join("\n")}
 ${specs.map(({ spec, test }) => specSection(spec, test)).join("\n")}
 <section id="replay"><h2>Replay</h2>
 <p>Each trace folder, the number of traces that the manifest lists, and the number that the replay ran on the code.</p>
-${table(
-  ["Trace folder", "Traces", "Replayed"],
-  [...new Set(results.expected.map((p) => p.split("/")[0]))].sort().map((f) => {
-    const want = results.expected.filter((p) => p.startsWith(`${f}/`));
-    const got = want.filter((p) => results.replayed.has(p)).length;
-    return [`<code>${esc(f)}</code>`, String(want.length), `${got} ${badge(got === want.length)}`];
-  }),
-  "numbers",
-)}
+${
+  replayRan
+    ? table(
+        ["Trace folder", "Traces", "Replayed"],
+        [...new Set(results.expected.map((p) => p.split("/")[0]))].sort().map((f) => {
+          const want = results.expected.filter((p) => p.startsWith(`${f}/`));
+          const got = want.filter((p) => results.replayed.has(p)).length;
+          return [`<code>${esc(f)}</code>`, String(want.length), `${got} ${badge(got === want.length)}`];
+        }),
+        "numbers",
+      )
+    : "<p>The replay did not run.</p>"
+}
 </section>
 <section id="live"><h2>Live runs</h2>
 ${
   results.live.length
     ? table(["Seed", "Time", "Result"], results.live.slice(-20).reverse().map(([seed, time, result]) => [`<code>${esc(seed)}</code>`, esc(time), badge(result === "passed")]))
-    : "<p>No live run is recorded. Run <code>just quint-live-test</code>.</p>"
+    : `<p>No live run is recorded. Run <code>${esc(LIVE_TEST_COMMAND)}</code>.</p>`
 }
-<p class="note">Repeat a run with <code>QUINT_SEED=&lt;seed&gt; just quint-live-test</code>.</p>
+<p class="note">Repeat a run with <code>QUINT_SEED=&lt;seed&gt; ${esc(LIVE_TEST_COMMAND)}</code>.</p>
 </section>
 ${back.map(section).join("\n")}
 </main>

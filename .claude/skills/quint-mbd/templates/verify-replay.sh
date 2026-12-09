@@ -15,7 +15,8 @@ mkdir "$QUINT_RECEIPTS"
 export QUINT_REPLAY_ROOT QUINT_RECEIPTS
 LC_ALL=C sort "$manifest" > "$work/expected"
 # For report.mjs: the traces that the replay expects, and below, the traces
-# that it replayed. A failed run leaves no list of replayed traces.
+# that it replayed. A failed run leaves no list of replayed traces. A
+# relative QUINT_REPORT is relative to the working directory of the caller.
 if [[ -n ${QUINT_REPORT-} ]]; then
   mkdir -p "$QUINT_REPORT"
   command cp -f "$work/expected" "$QUINT_REPORT/expected.txt"

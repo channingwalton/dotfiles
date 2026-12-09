@@ -63,29 +63,53 @@ If `quint/check.sh` exists, keep its entries, and apply the fixes that the user 
 
 The comment at the top of the script says what it checks. The specs declare the invariants and the observations, so the script needs no other list.
 
-Phase 3 is done when the script passes and rejects an omitted spec, an observation true in state 0, an observation too rare for the miss chance, an unexpected deadlock, an invariant violation and a wrong invariant name in `COUNTEREXAMPLES`.
+Phase 3 is done when the script passes.
+
+If `quint/check.sh` is the template with only its two lists changed, do no rejection probes in the project. Run `bash scripts/test-templates.sh` one time, relative to the skill folder. It proves that the template rejects each fault in the list below.
+
+Otherwise, the script must also reject each of these faults. Test each one in a temporary copy:
+
+- an omitted spec,
+- an observation true in state 0,
+- an observation too rare for the miss chance,
+- an unexpected deadlock,
+- an invariant violation,
+- a wrong invariant name in `COUNTEREXAMPLES`,
+- an invariant in `COUNTEREXAMPLES` that the instance does not break.
 
 ## Phase 4: trace replay
 
 Read REPLAY.md and do its steps.
 
-Phase 4 is done when every required observation is covered by the fixed random traces or a named scenario the driver actually replays, each `generate` line meets the miss chance with at most `MAX_TRACES` traces, the production mutations fail their intended checks, and three live runs pass. Compare the fixed traces before and after changes. Explain intentional differences, such as a change to the sampling distribution. When adding only `lastCall`, compare the traces with that field removed.
+Compare the fixed traces before and after changes. Explain intentional differences, such as a change to the sampling distribution. When adding only `lastCall`, compare the traces with that field removed.
+
+Phase 4 is done when every required observation is covered by the fixed random traces or a named scenario the driver actually replays, each `generate` line meets the miss chance with at most `MAX_TRACES` traces, the production mutations fail their intended checks, and three live runs pass.
 
 ## Phase 5: build integration
 
-If `quint/report.mjs` does not exist, copy `templates/report.mjs` there. If the build tool already has these tasks, keep them, and check that the replay-suite filter of `quintTraceTest` selects the new suites. Otherwise, add these tasks or targets to the build tool. Make sure that the build tool does not cache them, because they run scripts that it cannot see into. In sbt 2, put the body of each task in `Def.uncached { ... }`.
+If `quint/report.mjs` does not exist, copy `templates/report.mjs` there. Set `LIVE_TEST_COMMAND` in `quint/report.mjs` to the command that runs `quintLiveTest` in the build tool, such as `sbt quintLiveTest`. If the build tool already has these tasks, keep them, and check that the replay-suite filter of `quintTraceTest` selects the new suites. Otherwise, add these tasks or targets to the build tool. Make sure that the build tool does not cache them, because they run scripts that it cannot see into. In sbt 2, put the body of each task in `Def.uncached { ... }`.
 
 - `quintCheck` runs `quint/check.sh`.
 - `quintTraces` runs `quint/generate-traces.sh`.
 - `quintTraceTest` runs `quintTraces`, then only the replay suites through the manifest and receipt check.
 - `quintLiveTest` takes the seed from `QUINT_SEED`, or picks a random seed, and prints it. It runs `quint/generate-traces.sh` with `SEED` set to the seed and `OUT` set to a new temporary folder, then runs only the replay suites with `QUINT_TRACES` set to that folder. When it fails, it prints the seed again, with the command that repeats the run. When it ends, passed or failed, it adds the line `SEED<tab>YYYY-MM-DD HH:MM<tab>passed|failed` to `live-runs.tsv` in the report folder.
-- `quintReport` runs `quintCheck` and `quintTraceTest` with `QUINT_REPORT` set to the report folder, a folder in the build output such as `target/quint-report`. Each script then keeps the output of its Quint runs there. Then the task runs `node quint/report.mjs` with the same `QUINT_REPORT`, which writes `index.html` in that folder.
+- `quintReport` runs `quintCheck` and `quintTraceTest` with `QUINT_REPORT` set to the report folder, a folder in the build output such as `target/quint-report`. Each script then keeps the output of its Quint runs there. Then the task runs `node quint/report.mjs` with the same `QUINT_REPORT`, which writes `index.html` in that folder. The task also runs `node quint/report.mjs` when a check fails, so that the page shows the failure. Then the task fails.
 
 Add `quintCheck` and `quintTraceTest` to the commit check. Run `quintLiveTest` and `quintReport` on demand, outside the commit check: the traces of a live run change on each run, and the report runs the other checks again. The rate run of each `generate` line is part of `quintTraces`, so the commit check pays its time. Measure that time, and give it in the build file, next to the task.
 
 If CI can install Quint and `jq`, pin Quint to the same version locally and in CI. Run `quintCheck` and generate the fixed corpus from the current specs before replay. For committed traces, also check `git diff --exit-code` on the trace folder. For generated traces, start with an empty trace output folder. If CI can only replay committed traces, document that CI does not verify that they agree with the specs.
 
-Run `quintReport`, and open the page. Check that each spec has its section, and that the results agree with the output of the tasks. Run the actual commit check with its receipt comparison. In a temporary copy, exercise the phase 3 failure conditions and repeat the replay-instance checks for deadlocks and initial observations. Verify that a mapped scenario taking the wrong path fails generation. After a complete replay run, filter out a whole suite and run again: fresh receipts must report the omitted traces even though the runner passes the selected tests. Confirm a valid terminal run passes. Use `bash scripts/test-templates.sh` relative to the skill folder for a working example with real Quint, `jq` and Python 3. Adapt the probes to the project's tasks and test runner.
+Then do these acceptance checks:
+
+1. Run `quintReport`, and open the page. Check that each spec has its section, and that the results agree with the output of the tasks.
+2. Run the commit check itself, with its receipt comparison.
+3. Do these probes in a temporary copy of the project. Adapt each probe to the tasks and the test runner of the project. Each probe must fail with the message given:
+   - Add a `generate` line for an instance that has a deadlock. `quintTraces` fails with "shortest replay has N states, expected M".
+   - Add a `generate` line for an instance that has an observation that holds in state 0. `quintTraces` fails with "an observation holds in state 0".
+   - Change a scenario that a `generate` line maps to an observation (`OBSERVATION=FOLDER/TEST`), so that the scenario does not reach the observation. `quintTraces` fails with "TEST does not witness OBSERVATION".
+   - Do a complete replay run. Then run the replay again with one whole suite filtered out. The run fails with "Quint replay receipts do not match the manifest" and lists the omitted traces, although the test runner passes the selected tests.
+4. If a spec has a terminal state, confirm that `quintCheck` passes for it. Its idle action keeps each trace at the full length.
+5. Use `bash scripts/test-templates.sh`, relative to the skill folder, as a working example of each probe. It uses real Quint, `jq` and Python 3.
 
 ## Phase 6: documentation
 
@@ -95,6 +119,7 @@ If `quint/README.md` exists, keep its content, and add the new specs to each sec
 - **How the replay works**: a Mermaid diagram of the random traces, the scenario traces, and the live run with `quintLiveTest`. Say how to repeat a failed live run with `QUINT_SEED`.
 - **The miss chance**: what a miss costs, how each build calculates the trace count of each `generate` line from its rate run, and the settings in `settings.sh`.
 - **The specs**: a table with these columns: spec, source file, abstract model, main invariants.
+- **Assumptions**: for each spec, the assumptions that the user confirmed. The spec-to-code workflow adds to this section.
 - **What the specs do not cover**: for example exceptions, hash functions, the memory model and performance.
 - **Update procedure**:
   1. Change the spec before you change the code.

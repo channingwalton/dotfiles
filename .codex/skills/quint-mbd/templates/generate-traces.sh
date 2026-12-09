@@ -32,9 +32,16 @@
 # enabled. VERBOSE=1 prints the random coverage.
 #
 # When QUINT_REPORT names a folder, the script keeps the output of each Quint
-# run there, for report.mjs.
+# run there, for report.mjs. When the script fails, it also keeps its failure
+# message there, in generate-failure.txt. An unexpected error, such as a
+# command that fails under set -e, gives a general message with the exit
+# status and the command. At its start, it deletes the kept files of its last
+# run, and expected.txt and replayed.txt of verify-replay.sh: they describe
+# the traces of the last run. A relative QUINT_REPORT is relative to the
+# working directory of the caller.
 set -euo pipefail
 shopt -s nullglob
+if [[ -n ${QUINT_REPORT-} && $QUINT_REPORT != /* ]]; then QUINT_REPORT=$PWD/$QUINT_REPORT; fi
 cd "$(dirname "$0")"
 # shellcheck source=settings.sh
 source settings.sh
@@ -46,11 +53,6 @@ written_scenarios=()
 scenario_files=()
 scenario_modules=()
 generated=()
-if (( MIN_TRACES > MAX_TRACES )); then
-  echo "FAIL: MIN_TRACES ($MIN_TRACES) is more than MAX_TRACES ($MAX_TRACES)"
-  exit 1
-fi
-rm -f "$OUT/manifest.txt"
 
 # keep NAME: when QUINT_REPORT names a folder, keep the input there as NAME,
 # for report.mjs.
@@ -63,14 +65,39 @@ keep() {
   fi
 }
 
-if [[ -n ${QUINT_REPORT-} ]]; then rm -f "$QUINT_REPORT"/{generate,scenarios,rates}.*.txt; fi
+if [[ -n ${QUINT_REPORT-} ]]; then
+  rm -f "$QUINT_REPORT"/{generate,scenarios,rates}.*.txt "$QUINT_REPORT"/{generate-failure,expected,replayed}.txt
+fi
 
-# fail FOLDER MESSAGE: delete the traces in FOLDER, then stop.
+# stopped: when the script exits with a failure that fail did not keep, such
+# as an error under set -e, keep a general message for report.mjs. bash 3.2
+# gives no reliable line number in a trap, so the message names the command
+# that failed. set -E makes the ERR trap run in functions too.
+stopped() {
+  local status=$?
+  if (( status != 0 )) && [[ -n ${QUINT_REPORT-} && ! -e $QUINT_REPORT/generate-failure.txt ]]; then
+    echo "generate-traces.sh stopped on an unexpected error, with exit status $status${error_command:+, in the command: $error_command}" |
+      keep generate-failure.txt
+  fi
+}
+error_command=''
+set -E
+trap 'error_command=$BASH_COMMAND' ERR
+trap stopped EXIT
+
+# fail FOLDER MESSAGE: delete the traces in FOLDER (if FOLDER is not empty),
+# keep the message for report.mjs, then stop.
 fail() {
-  rm -rf "$1"
+  if [[ -n $1 ]]; then rm -rf "$1"; fi
   echo "FAIL: $2"
+  echo "$2" | keep generate-failure.txt
   exit 1
 }
+
+if (( MIN_TRACES > MAX_TRACES )); then
+  fail '' "MIN_TRACES ($MIN_TRACES) is more than MAX_TRACES ($MAX_TRACES)"
+fi
+rm -f "$OUT/manifest.txt"
 
 # strip FOLDER: remove the creation time, so that a file changes only when
 # its trace does.
@@ -84,7 +111,8 @@ strip() {
 }
 
 write_manifest() {
-  [[ -n ${generated[*]-} ]] || { echo 'No replay traces were generated' >&2; exit 1; }
+  local message='No replay traces were generated'
+  [[ -n ${generated[*]-} ]] || { echo "$message" >&2; echo "$message" | keep generate-failure.txt; exit 1; }
   printf '%s\n' "${generated[@]}" | LC_ALL=C sort > "$OUT/manifest.txt.tmp"
   mv "$OUT/manifest.txt.tmp" "$OUT/manifest.txt"
 }
