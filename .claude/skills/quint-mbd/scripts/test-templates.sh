@@ -89,10 +89,14 @@ echo 'Accepted: a line whose observations scenarios cover writes MIN_TRACES trac
 # The report reads what the scripts keep in QUINT_REPORT, and nothing else.
 [[ ! -e report ]] || { echo 'Expected no kept output without QUINT_REPORT' >&2; exit 1; }
 export QUINT_REPORT="$work/report"
+# A README with a link whose text is code, and link syntax inside code.
+printf '# Hatch\n\nSee [`Hatch.qnt`](Hatch.qnt) and [the **test**](Hatch_test.qnt), not `[code](here)`.\n' >README.md
 { bash commit-check.sh && bash counterexample.sh && node report.mjs; } >result.log 2>&1 ||
   { cat result.log >&2; exit 1; }
 for text in 'id="spec-Hatch-qnt"' '<code>HatchBroken</code> breaks neverCloses' \
-  '<code>reachedClosed</code>' '<code>closesTest</code>' 'meets the miss chance' '<code>MIN_TRACES</code>'; do
+  '<code>reachedClosed</code>' '<code>closesTest</code>' 'meets the miss chance' '<code>MIN_TRACES</code>' \
+  '/Hatch.qnt"><code>Hatch.qnt</code></a>' '/Hatch_test.qnt">the <strong>test</strong></a>' \
+  '<code>[code](here)</code>'; do
   grep -Fq "$text" report/index.html || { echo "Expected in the report: $text" >&2; exit 1; }
 done
 if grep -Fq 'badge bad' report/index.html; then

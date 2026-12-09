@@ -337,7 +337,6 @@ delegation:
   api_key: ''
   api_mode: ''
   inherit_mcp_toolsets: true
-  max_iterations: 250
   child_timeout_seconds: 600
   reasoning_effort: ''
   max_concurrent_children: 10
@@ -439,7 +438,11 @@ command_allowlist:
   - shell command via -c/-lc flag
 plugins:
   enabled:
+    - google
     - herdr-agent-state
+    - hermes-mobile-app-connector
+    - qqbot
+    - weixin
   auto_apply: true
   disabled:
     - orca-status
@@ -536,7 +539,7 @@ secrets:
 paste_collapse_threshold: 5
 paste_collapse_threshold_fallback: 5
 paste_collapse_char_threshold: 2000
-_config_version: 56
+_config_version: 57
 session_reset:
   mode: none
   idle_minutes: 1440
@@ -697,3 +700,8 @@ update:
     afd9daff33eedc50:
       path: /Users/channing/.hermes/hermes-agent
       channel: main
+_default_plugins_installed:
+  - google
+  - hermes-mobile-app-connector
+  - qqbot
+  - weixin

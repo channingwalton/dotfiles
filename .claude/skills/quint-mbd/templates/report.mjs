@@ -65,18 +65,21 @@ function linkTarget(url) {
   return `${relative(REPORT, HERE)}/${url}`;
 }
 
-// Markdown inside one line: code, bold and links.
+// Markdown inside one line: code, bold and links. The text of a link can hold
+// code, as in [`Bank.qnt`](Bank.qnt). Link syntax inside code stays code: the
+// scan takes code and links from left to right, so code that starts first
+// keeps its brackets.
 function inline(text) {
-  return String(text)
-    .split(/(`[^`]+`)/)
-    .map((part) =>
-      part.length > 1 && part.startsWith("`") && part.endsWith("`")
-        ? `<code>${esc(part.slice(1, -1))}</code>`
-        : esc(part)
-            .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-            .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, u) => `<a href="${esc(linkTarget(u))}">${t}</a>`),
-    )
-    .join("");
+  const s = String(text);
+  const plain = (t) => esc(t).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  let out = "";
+  let last = 0;
+  for (const m of s.matchAll(/`([^`]+)`|\[((?:`[^`]+`|[^\]`])+)\]\(([^)\s]+)\)/g)) {
+    out += plain(s.slice(last, m.index));
+    out += m[1] !== undefined ? `<code>${esc(m[1])}</code>` : `<a href="${esc(linkTarget(m[3]))}">${inline(m[2])}</a>`;
+    last = m.index + m[0].length;
+  }
+  return out + plain(s.slice(last));
 }
 
 function table(head, rows, cls = "") {
