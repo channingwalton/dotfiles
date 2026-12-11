@@ -136,6 +136,9 @@ expect_failure 'missing scenario trace missingTest' bash missing-scenario.sh
 command cp -f Hatch_test.qnt original-test.qnt
 sed 's/then(close).expect(reachedClosed)/then(waitOpen(true)).expect(not(reachedClosed))/' original-test.qnt >Hatch_test.qnt
 expect_failure 'closesTest does not witness reachedClosed' bash generate-traces.sh
+# A scenario that reaches the observation, then ends with a `.fail()` step.
+sed 's/expect(reachedClosed)/expect(reachedClosed).then(close.fail())/' original-test.qnt >Hatch_test.qnt
+expect_failure 'closesTest ends with a .fail() step, so reachedClosed cannot be read at its end' bash generate-traces.sh
 mv original-test.qnt Hatch_test.qnt
 
 cat >commit-check.sh <<'ENTRYPOINT'

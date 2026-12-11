@@ -2,11 +2,18 @@
 # Usage: bash verify-witness.sh FILE MODULE TEST OBSERVATION TRACE SEED
 # Put `// quint-mbd: witness MODULE` in the scenario module to give the
 # temporary copy a safe place to insert a run that asserts the real predicate.
+# The scenario must end with `.expect(...)`: a `.fail()` step leaves a state
+# with no variables, and no assertion can read the observation after it.
 set -euo pipefail
 file=$1 module=$2 test_name=$3 observation=$4 trace=$5 seed=$6
 for name in "$module" "$test_name" "$observation"; do
   [[ $name =~ ^[a-zA-Z_][a-zA-Z_0-9]*$ ]] || { echo "Invalid Quint name: $name" >&2; exit 2; }
 done
+if jq -e '.states[-1] | del(."#meta") | length == 0' "$trace" >/dev/null; then
+  echo "$test_name ends with a .fail() step, so $observation cannot be read at its end." \
+    "Map $observation to a scenario that ends with .expect(...)" >&2
+  exit 1
+fi
 copy=$(mktemp "$(dirname "$file")/.quint-witness.XXXXXX")
 work=''
 trap 'rm -f "$copy"; if [[ -n $work ]]; then rm -rf "$work"; fi' EXIT

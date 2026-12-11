@@ -25,6 +25,7 @@ Then read the file of that workflow, and do its steps.
 ## Rules for both workflows
 
 - Use the quint:quint-modeling skill to build each spec, and the quint:quint-lang skill for syntax and the command-line tool.
+- The property is the conformance of the code to its spec. So model each detail of the code that quint:quint-modeling hides by default: the concrete data structure, the lock, the statements of a concurrent method, and the queries. Use `observation` definitions in place of its `--witnesses` checks, because the check scripts read the counts that `quint run` gives for them. [PATTERNS.md](PATTERNS.md) has the conventions.
 - Check with `quint run`. Exhaustive model checking (`quint verify`) is outside this work.
 - A green build is evidence only for the specs and traces it actually ran. Use the acceptance checks in [SETUP.md](SETUP.md#phase-5-build-integration) for existing and new build tasks.
 - Change the production code only to implement a requirements doc, never to make it testable. The one other change is a mutation (a fault put in on purpose to test a check). Revert each mutation at once.

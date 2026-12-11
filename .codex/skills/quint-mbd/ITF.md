@@ -33,7 +33,7 @@ A derived decoder maps a Quint sum type to a type with one case for each variant
 2. When the value is a record that has every field of the case, the case reads its fields by name, and ignores the other fields of the record. `PushAction({ a: int })` reads this way, and so does an action case `RemoveAction(k)` that gets the picks `{ k, v }`.
 3. Otherwise, a case with one field reads the whole value. `Full(int)` reads this way.
 
-A case with several fields that does not match rule 2 fails. The Quint `Option` type maps to the option type of the language. In Rust, `#[serde(tag = "tag", content = "value")]` gives this shape, and the `itf` crate decodes the other encodings. In Scala, write the derivation once with `scala.deriving.Mirror`, because circe derives a different shape for sum types.
+A case with several fields that does not match rule 2 fails. The Quint `Option` type maps to the option type of the language. Many JSON libraries derive a different shape for a sum type, so compare the shape that the library of the project derives with this one before you use its derivation.
 
 State 1 of a trace from a queue spec with capacity 3:
 
