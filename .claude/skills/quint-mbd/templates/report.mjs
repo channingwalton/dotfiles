@@ -24,7 +24,7 @@ const REPORT = resolve(process.env.QUINT_REPORT);
 // come before the specs, in the order of the README.
 const AFTER_SPECS = ["Run the checks", "What the specs do not cover", "Update procedure"];
 // The command that runs the live test task of the project. Set it to the
-// command of this project, such as `sbt quintLiveTest` or `just quint-live-test`.
+// command of this project, as a person types it in a terminal.
 const LIVE_TEST_COMMAND = "quintLiveTest";
 // The README's diagram. The page works without it: the diagram source shows.
 const MERMAID = {

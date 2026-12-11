@@ -46,8 +46,10 @@ cd "$(dirname "$0")"
 # shellcheck source=settings.sh
 source settings.sh
 
-# The test resources folder of the project, relative to this folder.
-OUT=${OUT:-../src/test/resources/quint-traces}
+# The trace folder of the project, relative to this folder. Set it to a
+# folder in the test tree of the project, where the replay suites can read
+# files.
+OUT=${OUT:-../tests/quint-traces}
 CHECK_REPLAY_COVERAGE=${CHECK_REPLAY_COVERAGE:-1}
 written_scenarios=()
 scenario_files=()

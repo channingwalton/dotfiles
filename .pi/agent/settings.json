@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.8.0",
+  "lastChangelogVersion": "1.9.0",
   "theme": "dark",
   "defaultProvider": "openai-codex",
   "defaultModel": "gpt-6.1-sol",
@@ -7,7 +7,6 @@
     "npm:pi-web-access",
     "npm:pi-lens",
     "npm:@ff-labs/pi-fff",
-    "npm:pi-blackhole",
     "npm:pi-subagents",
     "npm:billion-context"
   ],
@@ -24,7 +23,7 @@
   "deviceId": "6b06cb83-7f86-4c1f-8655-6e6d2a2c3c97",
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
-    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.5.3",
+    "{\"source\":\"npm:pi-lens\",\"scope\":\"user\"}": "4.6.0",
     "{\"source\":\"npm:pi-blackhole\",\"scope\":\"user\"}": "0.5.20",
     "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0"
   }
