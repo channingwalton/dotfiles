@@ -50,6 +50,32 @@
           }
         },
         {
+          "id": "lmstudio-community/flint-v1.1-MLX-8bit",
+          "name": "lmstudio-community/flint-v1.1-MLX-8bit",
+          "reasoning": true,
+          "compat": {
+            "supportsDeveloperRole": false,
+            "thinkingFormat": "chat-template"
+          },
+          "input": [
+            "text"
+          ],
+          "contextWindow": 262144,
+          "maxTokens": 65536,
+          "limitSource": "inferred",
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          },
+          "samplingParams": {
+            "temperature": 1.0,
+            "top_p": 0.95,
+            "top_k": 20
+          }
+        },
+        {
           "id": "Qwen/Qwen3.8-27B",
           "name": "Qwen/Qwen3.8-27B",
           "reasoning": true,

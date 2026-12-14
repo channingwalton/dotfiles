@@ -292,7 +292,8 @@
     "warp@claude-code-warp": true,
     "ghost-writer@synced": false,
     "pdf-viewer@synced": false,
-    "quint@quint": true
+    "quint@quint": true,
+    "clangd-lsp@claude-plugins-official": true
   },
   "extraKnownMarketplaces": {
     "cc-stretch": {
@@ -329,7 +330,7 @@
       "effortLevel": "high"
     },
     "claude-opus-5-5": {
-      "effortLevel": "xhigh"
+      "effortLevel": "medium"
     },
     "claude-fable-5-2": {
       "effortLevel": "high"
