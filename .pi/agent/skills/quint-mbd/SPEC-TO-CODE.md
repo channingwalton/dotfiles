@@ -65,10 +65,11 @@ Stage 5 is done when the intended replay or focused production tests catch the m
 
 ## Stage 6: document and report
 
-1. Update `quint/README.md`: the row of the spec in the table, the notes about the replay, what the spec does not cover, and the Assumptions section.
+1. Update `quint/README.md`: the row of the spec in the table, the notes about the replay, the rows of the Mutations table, what the spec does not cover, and the Assumptions section.
 2. If the root `README.md` lists the API, update it.
 3. If the project has `quintReport`, run it.
-4. Give the user a report with:
+4. Do [Agent instructions in SETUP.md](SETUP.md#agent-instructions).
+5. Give the user a report with:
    - the assumptions that you asked about, and the answers,
    - for each spec, its invariants, and for each observation the percentage of the simulation runs and of the replay traces that reached it,
    - the line that `quintTraces` printed for each new or changed `generate` line,
@@ -76,7 +77,8 @@ Stage 5 is done when the intended replay or focused production tests catch the m
    - the seed and the result of each live run,
    - the result of the commit check,
    - the path of the report page, if step 3 made one,
-   - what the work does not cover, and the next doc that you recommend.
+   - what the work does not cover, and the next doc that you recommend,
+   - the offer from step 4, if it applies.
 
 ## When to stop and ask
 

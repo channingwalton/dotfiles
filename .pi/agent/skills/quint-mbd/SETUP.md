@@ -94,8 +94,17 @@ If `quint/README.md` exists, keep its content, and add the new specs to each sec
 - **The miss chance**: what a miss costs, how each build calculates the trace count of each `generate` line, and the settings in `settings.sh`.
 - **The specs**: a table with these columns: spec, source file, abstract model, main invariants.
 - **Assumptions**: for each spec, the assumptions that the user confirmed. The spec-to-code workflow adds to this section.
+- **Mutations**: a table with these columns: mutation, unit tests, replay. Add a row for each production mutation from phase 4.
 - **What the specs do not cover**: for example exceptions, hash functions, the memory model and performance.
 - **Update procedure**: change the spec before the code, run `quint/check.sh`, then change the code and run the commit check. Commit the spec, the code and the tracked traces together. A spec changes to agree with the intended behaviour, not with the current code.
+
+## Agent instructions
+
+Find the agent instructions file of the project: `AGENTS.md` if it exists, otherwise `CLAUDE.md`. If the file has no `## Quint specs` section, offer to add `templates/agents-section.md` to it, in the final report. If neither file exists, offer to make `AGENTS.md`. When the user accepts:
+
+1. Replace `QUINT_CHECK_COMMAND` and `QUINT_TRACE_TEST_COMMAND` with the commands that run `quintCheck` and `quintTraceTest` in the build tool.
+2. If the table of specs in `quint/README.md` gives the source files in a column with another title, change "Source file" to that title.
+3. Append the section to the end of the file.
 
 ## Final report
 
@@ -107,4 +116,5 @@ Give the user:
 - the seed and the result of each live run,
 - the result of the commit check,
 - the path of the report page,
-- what the specs do not cover, and what you recommend next.
+- what the specs do not cover, and what you recommend next,
+- the offer to add the Quint specs section to the agent instructions, if [Agent instructions](#agent-instructions) applies.
