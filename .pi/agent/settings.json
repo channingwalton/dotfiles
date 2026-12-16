@@ -1,5 +1,5 @@
 {
-  "lastChangelogVersion": "1.9.1",
+  "lastChangelogVersion": "1.10.0",
   "theme": "dark",
   "defaultProvider": "openai-codex",
   "defaultModel": "gpt-6.1-sol",
@@ -7,17 +7,13 @@
     "npm:pi-web-access",
     "npm:pi-lens",
     "npm:@ff-labs/pi-fff",
-    "npm:pi-subagents",
-    "npm:billion-context"
+    "npm:pi-subagents"
   ],
   "defaultThinkingLevel": "high",
   "enabledModels": [
     "mlx-community/Qwen4-35B-A3B-8bit",
     "openai-codex/gpt-6.1-sol:high",
-    "TXP/Qwen/Qwen3.8-27B:high",
-    "TXP/mlx-community/Qwen3.8-27B-8bit:high",
-    "HFR/Qwen/Qwen3.8-27B:high",
-    "Local/mlx-community/Qwen3.8-27B-8bit:high",
+    "TXP/mlx-community/Qwen3.8-Flash-Next-4bit:high",
     "openai-codex/gpt-6.1-sol"
   ],
   "deviceId": "6b06cb83-7f86-4c1f-8655-6e6d2a2c3c97",

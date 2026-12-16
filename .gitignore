@@ -99,6 +99,7 @@
 !/.config/lsd/
 !/.config/mise/
 !/.config/nvim/
+!/.config/opencode/
 !/.config/pgcli/
 !/.config/ranger/
 !/.config/rex/
@@ -112,8 +113,9 @@
 /.config/herdr/*
 !/.config/herdr/config.toml
 
-# Inside .config/opencode/: nothing is tracked
+# Inside .config/opencode/: only config, not service.json (holds a password)
 /.config/opencode/*
+!/.config/opencode/opencode.jsonc
 
 # Inside .config/superfile/: only config, not the bundled themes
 /.config/superfile/*

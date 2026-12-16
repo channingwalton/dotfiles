@@ -60,8 +60,10 @@ Stage 4 is done when the commit check passes and the fresh receipt set matches t
 2. If the project has a mutation task, read its usage, then use it for each mutation. Before the task replaces text, make sure that the old text occurs exactly once in the file. A doc comment can contain the same text.
 3. When the production code with the fault ran, and no check found the fault, make the spec, the driver or the traces stronger until a check finds it.
 4. Run `quintLiveTest` three times, each time with a different seed in `QUINT_SEED`.
+5. Review the gaps. The checks test only what the spec reaches, so a path of the code that no spec action reaches passes each check. For each fallible call, early return and new reader of the state in the changed production code, name the spec action that reaches it. A reader of the state is any code that reads it for a caller other than the replay, such as a channel or a query of a web page. For each one that no action reaches, extend the spec, or call it in the rejected calls of the driver, or record why the spec does not reach it.
+6. If the project has `quintCoverage`, run it until it passes. Each line that it lists is a gap: close it as in step 5, or add it to `quint/coverage-exclusions.txt` with its reason.
 
-Stage 5 is done when the intended replay or focused production tests catch the mutations for the rules claimed as verified, any model-only rules are recorded, and the three live runs pass.
+Stage 5 is done when the intended replay or focused production tests catch the mutations for the rules claimed as verified, any model-only rules are recorded, the three live runs pass, and each gap of step 5 is closed or recorded.
 
 ## Stage 6: document and report
 
@@ -75,6 +77,7 @@ Stage 5 is done when the intended replay or focused production tests catch the m
    - the line that `quintTraces` printed for each new or changed `generate` line,
    - the table of mutations, with these columns: mutation, unit tests, replay,
    - the seed and the result of each live run,
+   - the gaps of stage 5: for each, the spec action or the rejected call that now reaches it, or the reason why the spec does not,
    - the result of the commit check,
    - the path of the report page, if step 3 made one,
    - what the work does not cover, and the next doc that you recommend,

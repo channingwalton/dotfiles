@@ -14,3 +14,4 @@ The workflows are the same for every language and build tool. These notes hold t
 ## Rust
 
 - `#[serde(tag = "tag", content = "value")]` gives the ITF shape of a sum type, and the `itf` crate decodes the other encodings.
+- For `quintCoverage`, use `cargo-llvm-cov` with the `llvm-tools-preview` component. Run `cargo llvm-cov clean --workspace`, then `cargo llvm-cov --lib --no-report -- <filter of the replay suites>`, then `cargo llvm-cov report --show-missing-lines`. The report gives absolute paths and line ranges, such as `src/a.rs: 12, 40-44`. The unit tests of a file start at its `mod tests {` line.

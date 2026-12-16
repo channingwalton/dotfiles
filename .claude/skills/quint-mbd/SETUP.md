@@ -68,9 +68,10 @@ If `quint/report.mjs` does not exist, copy `templates/report.mjs` there, and set
 - `quintTraces` runs `quint/generate-traces.sh`.
 - `quintTraceTest` runs `quintTraces`, then only the replay suites, through `quint/verify-replay.sh`.
 - `quintLiveTest` takes the seed from `QUINT_SEED`, or picks a random seed, and prints it. It runs `quint/generate-traces.sh` with `SEED` set to the seed and `OUT` set to a new temporary folder, then runs only the replay suites with `QUINT_TRACES` set to that folder. When it fails, it prints the seed again, with the command that repeats the run. When it ends, passed or failed, it adds the line `SEED<tab>YYYY-MM-DD HH:MM<tab>passed|failed` to `live-runs.tsv` in the report folder.
+- `quintCoverage` runs only the replay suites under a line coverage tool, and lists each line that the replay does not run in the files of the "Code" column of `quint/README.md`. It skips the unit tests in those files, and it deletes the coverage data of earlier runs first. It fails when a listed line is not in `quint/coverage-exclusions.txt`, and when an entry of that file matches no listed line, so that the file stays true. Each entry of the file gives a file, the text of the line, and the reason why the spec does not reach it. Write the script in `quint/replay-coverage.sh`. If [STACKS.md](STACKS.md) has a section for the language, it names the coverage tool.
 - `quintReport` runs `quintCheck` and `quintTraceTest` with `QUINT_REPORT` set to the report folder: a folder that git ignores, in the build output of the project if it has one. Then it runs `node quint/report.mjs` with the same `QUINT_REPORT`, which writes `index.html` there. When a check fails, the task still writes the page, so that the page shows the failure. Then the task fails.
 
-Add `quintCheck` and `quintTraceTest` to the commit check. Run `quintLiveTest` and `quintReport` on demand, outside the commit check: the traces of a live run change on each run, and the report runs the other checks again. Measure the time that `quintTraces` adds to the commit check, and give it in the build file, next to the task.
+Add `quintCheck` and `quintTraceTest` to the commit check. Run `quintLiveTest`, `quintCoverage` and `quintReport` on demand, outside the commit check: the traces of a live run change on each run, and the report runs the other checks again. Measure the time that `quintTraces` adds to the commit check, and give it in the build file, next to the task.
 
 If CI can install Quint and `jq`, pin Quint to the same version locally and in CI. Run `quintCheck` and generate the fixed corpus from the current specs before replay. For committed traces, also check `git diff --exit-code` on the trace folder. For generated traces, start with an empty trace output folder. If CI can only replay committed traces, document that CI does not verify that they agree with the specs.
 
@@ -102,7 +103,7 @@ If `quint/README.md` exists, keep its content, and add the new specs to each sec
 
 Find the agent instructions file of the project: `AGENTS.md` if it exists, otherwise `CLAUDE.md`. If the file has no `## Quint specs` section, offer to add `templates/agents-section.md` to it, in the final report. If neither file exists, offer to make `AGENTS.md`. When the user accepts:
 
-1. Replace `QUINT_CHECK_COMMAND` and `QUINT_TRACE_TEST_COMMAND` with the commands that run `quintCheck` and `quintTraceTest` in the build tool.
+1. Replace `QUINT_CHECK_COMMAND`, `QUINT_TRACE_TEST_COMMAND` and `QUINT_COVERAGE_COMMAND` with the commands that run `quintCheck`, `quintTraceTest` and `quintCoverage` in the build tool.
 2. If the table of specs in `quint/README.md` gives the source files in a column with another title, change "Source file" to that title.
 3. Append the section to the end of the file.
 

@@ -289,11 +289,11 @@
     "engineering@synced": false,
     "productivity@synced": false,
     "cc-stretch@cc-stretch": true,
-    "warp@claude-code-warp": true,
     "ghost-writer@synced": false,
     "pdf-viewer@synced": false,
     "quint@quint": true,
-    "clangd-lsp@claude-plugins-official": true
+    "clangd-lsp@claude-plugins-official": true,
+    "mattpocock-skills@synced": false
   },
   "extraKnownMarketplaces": {
     "cc-stretch": {
@@ -302,12 +302,6 @@
         "repo": "pro-vi/cc-stretch"
       },
       "autoUpdate": true
-    },
-    "claude-code-warp": {
-      "source": {
-        "source": "github",
-        "repo": "warpdotdev/claude-code-warp"
-      }
     },
     "quint": {
       "source": {
