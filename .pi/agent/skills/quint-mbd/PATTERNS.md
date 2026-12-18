@@ -4,25 +4,21 @@ The parts and the conventions of a spec, for both workflows. When specs exist, f
 
 ## The parts of a spec
 
-Write `quint/<Component>.qnt` and `quint/<Component>_test.qnt`. Each spec has these parts:
+For experiments use only the parts needed to answer the question. For maintained specs write `quint/<Rule>.qnt` and `quint/<Rule>_test.qnt`.
 
-- A header comment that names the source file, says what the spec models, and says what it leaves out. Write it as a `/** ... */` block before the module, and give each definition a `///` comment: the report reads only these two forms.
-- `const` values for sizes and value sets, and an instance module that gives them small values.
-- State variables that mirror the fields of the code, and state variables for the abstract model: a simpler value, such as a list, a map, a set or the history of calls.
+- Name the requirement, actors, assumptions, bounds and omissions in a `/** ... */` header. Use `///` definition comments for the report.
+- Give constants small values that retain conflicting choices and distinct identities. Keep only state that affects permitted outcomes or lets an independent observer detect a violation. Explain what information is discarded.
+- Use the property to choose the abstraction. Two states that look identical now may react differently to the same next event. Preserve that distinction if it can affect the claim. Include independent state for other actors even when the code has no field for it.
 - When the spec is replayed, a `params` variable, as [Constants for the replay](#constants-for-the-replay) shows.
 - When the replay reads the scenario traces of the spec, a `lastCall` variable, as [The last call](#the-last-call) shows.
-- For each operation, a `pure def` guard (`canX`) and a `pure def` update (`applyX`). For each query, a `pure def` that follows the code of the query.
-- For each operation, an action that changes the code state and the abstract model together. The `step` action picks an operation and its arguments with `nondet`, in an `any { ... }` expression, so that `mbt::actionTaken` names the leaf action.
-- `invariant` definitions (`invariant fifo: bool = ...`) of two kinds:
-  - Representation invariants: the fields agree with each other.
-  - Refinement invariants: the code state, read through an abstraction function, equals the abstract model. Each return value equals the value that the abstract model gives.
-- `observation` definitions (`observation reachedFull: bool = ...`) for the branches and the edge states:
-  - one for each branch of each operation: each `if` branch, each `match` case, and each loop that runs no times or several times,
-  - one for each edge state of each field: for example full, empty, the wrap of each index (each one separately), collision, and each resize up to the largest one that the instance can reach.
+- Define guards, transitions and query results from the contract. Let `step` choose actions and inputs nondeterministically. For replay, use `any { ... }` and `nondet` so the driver can identify the choice. Link each free choice to its owner and independent evidence.
+- Write invariants from the requirement. Add temporal properties for eventual outcomes and state the fairness assumptions. Keep assumptions separate from conclusions.
+- Use `observation` for significant preconditions, orders, failures and boundary states. A reached observation alone establishes no invariant.
+- For a data structure whose representation is itself under test, mirror relevant fields and compare to an independent abstract value. Check representation and refinement invariants. Only in that case consider observations per internal branch or field edge, such as wraparound.
 
   Make each observation false in state 0. Declare an observation that only one instance can reach, such as an overflow that needs a small bound, in the module of that instance. For a branch observation, use [Branch observations and weighted sampling](#branch-observations-and-weighted-sampling).
-- For a model that ends, an idle action that its terminal state guards and that keeps every variable, so that every trace has the full length. The replay calls nothing for it, and still compares the state.
-- Scenario tests (`run` definitions) that follow the existing unit tests of the component, as [Scenario tests](#scenario-tests) shows.
+- For fixed-length replay of a terminating process, an idle action may preserve the terminal state. Check for unintended deadlock first. Reassess stuttering and fairness before using this instance for progress.
+- Derive [scenario tests](#scenario-tests) from requirement examples and hypothesised failures.
 
 Put a module that several specs share in a subfolder, such as `quint/lib/`, and import it with a relative path. The check script and the report read only the top level of `quint/`, and treat each file there as a spec.
 
@@ -30,16 +26,11 @@ A built-in name, such as `size`, `length`, `append`, `put`, `tail` or `item`, ca
 
 ## Default decisions
 
-- **Concurrency.** Split each method into its statements, with one action for each statement and a program counter for each thread, so that the steps of threads interleave. Model the lock as a variable: the first action of a method takes it and makes the check at the top of the method, and the last action releases it. A call that fails that check is a disabled first action, as **Failed calls** says. Add a `const USE_LOCK: bool`, and make three instances:
-  - one with the lock,
-  - one without the lock, which must give a counterexample. Show its race also as a fixed `run` test, in a second test module that imports the spec with `USE_LOCK = false`,
-  - one with the lock and one thread, for the trace replay.
-
-  The fields agree only when no call is in progress, so guard the invariants that compare them with a `quiescent` value. Give each call a new value, so that a lost or duplicated value shows.
+- **Concurrency.** Split actions where interleaving, waiting or failure can change observable behaviour. Document why grouped steps are atomic for this property. When checking a lock implementation, use per-thread program counters and statement-level steps as needed. Try a second instance without the lock and check the predicted race. A serial replay cannot establish concurrent behaviour.
 - **Recursive types.** Quint has no recursive types and no recursion (error QNT099), so use value semantics. A linked list is a Quint `List`. A tree is a map from a path (`List[Dir]`, with `type Dir = L | R`) to a node, and the root is `List()`. A recursion down one path is a bounded `fold` over `range(0, t.keys().size() + 1)`: one more step than the number of nodes that the tree has. A recursion over the whole tree visits the deepest level first, so that the results of the children exist before their parent needs them. Check each traversal against an independent definition, such as an order on the paths, not against a second copy of the same fold.
 - **Immutable components.** Value semantics cannot show a shared array or node. Keep every version that a client holds in a `versions` list, and the abstract value of each version in a second list with the same indices. Let `step` pick the version for each operation with `nondet`. In the spec, an old version never changes, so the invariants check the newest version. The replay checks that each operation leaves the old versions of the real objects unchanged. Add an observation for an operation on a version that is not the newest.
-- **Loops and queries.** Model each method from its code, the queries too. A loop is a bounded `fold` that repeats the loop body, with one more iteration than the loop needs for the current state (`range(0, l.length() + 1)` for a loop over a list), so that a loop that does not end gives a wrong result. For an early `return`, carry a `done` flag in the accumulator. A query that uses a Quint built-in in place of the loop of the code checks the built-in, not the code.
-- **Failed calls.** When an operation fails without a change of state, such as a pop from an empty stack, its action is disabled in that state. A scenario test checks that the action is disabled, and the replay checks that the real call fails.
+- **Loops and queries.** Specify the observable result independently. Model internal iterations only when the property concerns the algorithm itself.
+- **Failed calls.** For a disabled operation that the interface must reject without effect, test the rejected call. If a failure changes state or the choice of error matters, model its outcome explicitly.
 - **Numbers.** All values are `int`. A float constant is a fraction of two `int` constants.
 
 ## Branch observations and weighted sampling
@@ -84,4 +75,4 @@ A trace holds the state variables but not the constants. When the replay needs a
 
 ## Scenario tests
 
-A test file imports the spec with the same constants as an instance. Give each scenario a name that ends in `Test`: `quint test` runs only those. A helper action can start from a fixed state when `init` picks one at random. Write each assertion with `.expect(...)`: an assertion that is an `all { }` step adds a state, and the replay reads that state as a call. A failed call is a disabled action, so test it with `.then(enqueue(1).fail())`, after the `.expect(...)` calls.
+A test file imports the spec with the same constants as an instance. Give each scenario a name that ends in `Test`: `quint test` runs only those. A helper action can start from a fixed state when `init` picks one at random. Write each assertion with `.expect(...)`: an assertion that is an `all { }` step adds a state, and the replay reads that state as a call. For a disabled action use `.then(enqueue(1).fail())` after the `.expect(...)` calls. For an enabled failure transition assert its error and effects.

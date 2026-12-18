@@ -1,33 +1,34 @@
 ---
 name: quint-mbd
-description: "Model-based development with Quint: build the specs, check them by simulation, and replay their traces on the real code from the commit check. Set up the checks for the stateful components of a repository, or take a requirements doc (docs/NNN.md) from spec to working code."
+description: "Choose how to verify a requirement. Explore designs in Quint, check a protocol, connect a model to real behaviour, or use simpler tests. Review existing evidence or implement requirements."
 disable-model-invocation: true
 argument-hint: "[scope | docs/NNN.md]"
 ---
 
 # Quint model-based development
 
-Each spec is an executable Quint model of one component, and the code follows its spec. Random runs of the spec replay on the real code, so that the build fails when the code and its spec disagree. This skill has two workflows:
+Choose the method from the claim. A class with state can need only property tests. A pure function may participate in a protocol whose safety depends on the order of events.
 
-- **Setup** ([SETUP.md](SETUP.md)): build a spec for each stateful component that exists, and add the check scripts, the trace replay, the build tasks, the report and the documentation. When the checks exist, extend them.
-- **Spec to code** ([SPEC-TO-CODE.md](SPEC-TO-CODE.md)): take a requirements doc to a spec, then to code that agrees with the spec. This workflow needs the checks that setup makes.
+## Before choosing a tool
 
-## Choose the workflow
+1. **Claim.** Write the property in one sentence using terms a user of the system understands. Give an execution or input that would refute it and the decision this would change. Clarify ambiguity that changes the answer. No prior incident is needed.
+2. **Parties.** Who can act independently? Which effects can persist, arrive late or remain invisible? What assumptions restrict those choices?
+3. **Method.** Use [DECISIONS.md](DECISIONS.md) to compare direct tests, a temporary experiment and a lasting model. Ask what the cheapest credible alternative misses. If the model adds no useful distinction, use the alternative.
+4. **Challenge.** For a model, show the important cases are reachable and a deliberately broken rule can be detected. Weaken assumptions. Try a failure sequence derived from the requirement independently of the design.
+5. **Evidence.** State exactly what was simulated, checked to a bound or proved, and under which assumptions. Choose how to check the real system separately. Record the reason for or against replay.
+6. **Exit.** Stop refining when the question is answered. Retire the experiment or name the rule, evidence and changes that justify maintaining it.
 
-Choose from the argument of the command:
+Record these decisions in the project's verification matrix or a small table. Reuse existing evidence. Apply the process per claim, including interactions across components.
 
-- A requirements doc, such as `docs/002.md`, or a request for the next doc: do spec to code.
-- A scope, such as a folder or a list of components, or a request for specs only or to examine the checks: do setup.
-- No argument: if the project has no Quint checks, do setup. Otherwise, ask the user which workflow to do.
+## Route the work
 
-Then read the file of that workflow, and do its steps.
+- **Review or setup** for a scope or repository. Inventory claims and existing evidence. For a review only, report gaps and stop. For design work follow [DECISIONS.md](DECISIONS.md). For conventional checks use the project's test workflow. For replay setup only, read [SETUP.md](SETUP.md).
+- **Implement requirements** for a document or a request for the next document. Follow [SPEC-TO-CODE.md](SPEC-TO-CODE.md) for the selected methods. Without an argument start with a review.
+- Use quint:quint-modeling and quint:quint-lang for models, and quint:quint-verification to plan verification. Read [PATTERNS.md](PATTERNS.md) and [REPLAY.md](REPLAY.md) for replay conventions only when replay is selected.
 
-## Rules for both workflows
+## Project safeguards
 
-- Use the quint:quint-modeling skill to build each spec, and the quint:quint-lang skill for syntax and the command-line tool.
-- The property is the conformance of the code to its spec. So model each detail of the code that quint:quint-modeling hides by default: the concrete data structure, the lock, the statements of a concurrent method, and the queries. Use `observation` definitions in place of its `--witnesses` checks, because the check scripts read the counts that `quint run` gives for them. [PATTERNS.md](PATTERNS.md) has the conventions.
-- Check with `quint run`. Exhaustive model checking (`quint verify`) is outside this work.
-- A green build is evidence only for the specs and traces it actually ran. Use the acceptance checks in [SETUP.md](SETUP.md#phase-5-build-integration) for existing and new build tasks.
-- Change the production code only to implement a requirements doc, never to make it testable. The one other change is a mutation (a fault put in on purpose to test a check). Revert each mutation at once.
-- Use `command cp -f` and `command mv -f` (not `cp` and `mv`) when you script file operations. To change a file in a script, write a temporary file and move it over the original, because `sed -i` differs between BSD and GNU.
+- Preserve existing checks. An explicit project obligation remains until changed by agreement. Apply project policy for build tasks, coverage, reports and approval.
+- Change production code only to implement requested requirements or to test a fault temporarily. Revert each deliberate fault immediately. Do not change intended behaviour to make a check pass.
+- When scripting file operations use `command cp -f` and `command mv -f`. Prefer a temporary file and rename for portable edits.
 - Leave the commit to the user.

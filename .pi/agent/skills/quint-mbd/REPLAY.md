@@ -1,6 +1,6 @@
 # Trace replay
 
-Phase 4 of the setup workflow (SETUP.md). Record runs of each spec, replay them on the real code, and compare the code with the spec after each step.
+Use replay for selected contracts. Derive the property from the requirement and the driver from the public interface. Record how the implementation represents each observable result, including failure reasons. Compare only when the contract makes a prediction. If several outcomes are legal, control the relevant choice or check membership in the allowed outcomes. Do not force one arbitrary schedule.
 
 The replay has two parts:
 
@@ -37,15 +37,15 @@ The core replays three kinds of trace:
    2. `init`: create the real object from state 0. Read the constants from `params`, not from a copy in the test.
    3. `step`: call the operation that the action names, with its arguments. For a spec with split steps, call the method at the action that starts the call, and return its result at the action that ends the call.
    4. `expected`: the result that the spec records: the last entry of a call history, the `impl` field of `lastCall`, or none.
-   5. `specState` and `codeState`: convert the code state of the spec and the internal state of the object into the same small type. For a spec with split steps, `comparable` is false in the states where a call is in progress.
-   6. `checkQueries`: compare every public query with the abstract model. Call each query with every argument in the value sets in `params`, and with one argument outside them.
-   7. `checkRejected`: call each rejected operation in the states where the spec disables it, for example an enqueue when the spec is full. Also call each operation with each argument that the code must reject in every state, such as an amount below zero. Keep these arguments in a value set in `params`, because the spec never picks them. Check that the call returns the failure value or throws the expected exception, and that the internal state does not change.
-   8. For an immutable component, keep the real objects in a list with the same indices as `versions` in the spec. `step` calls each operation on the version that the pick names, and `codeState` gives every version.
-4. Read private state by a means that the language gives, such as reflection or a test in the same module or package, so that the production code stays as it is. If the language has no such means, ask the user.
+   5. `specState` and `codeState`: project both sides to the smallest common observable state. Keep every required distinction. Translate representations without recomputing production decisions. Defer only values genuinely unavailable during a split call and compare them when available.
+   6. `checkQueries`: compare relevant public queries at the specified boundaries. Include edge values and invalid arguments where defined.
+   7. `checkRejected`: exercise disabled calls that the interface must reject. Check the specific rejection and absence of forbidden effects. Include invalid arguments outside generated values.
+   8. For immutable versions, keep old handles and compare their observable results after later operations.
+4. Prefer responses, queries, emitted events and persisted records. Use private fields only when no suitable observable exists. Explain the need and limits. Compare the environment actions in the spec with the abilities of each fake in both directions. Exercise delays, late effects and failures where allowed. Record discrepancies and cover them through the real boundary or mark a gap.
 5. Run the replays:
    1. Run the replay test command through `bash quint/verify-replay.sh MANIFEST TEST_COMMAND [ARGS...]`, for the full check and for filtered or live replay tasks. When a replay fails, find out whether the spec or the code is wrong before you change either.
    2. Do three live runs with new seeds. Generate with `SEED` and an isolated `OUT`, then run the same drivers with `QUINT_TRACES` set to that output. Print the seed and the command that repeats the run. Live generation can set `CHECK_REPLAY_COVERAGE=0`, because the fixed corpus already gates coverage. Keep all replay assertions and required scenario checks active. Record each seed and its result.
-6. Test the replay with mutations. For each critical rule:
+6. Test the replay with at least one fault per claimed property and per required distinction. Include [caller mutations](DECISIONS.md#check-the-boundary-between-models) where applicable. For each fault:
    1. Name the production entry point that the driver calls, and list the dependency or scheduler behaviour that the test code (the driver and its fakes) supplies. A fake can provide a timer event or input. A production guard or state change that a fake implements is outside the coverage of the replay.
    2. Put a small fault in that production rule, such as removing the stale-generation check. Run the unit tests and the replay suite. For a critical mapped observation, show that the named scenario catches the fault at a production assertion. Record the failing test and the assertion that caught it, then revert the mutation. A failing build or an unrelated assertion does not establish replay coverage.
    3. Make sure that each run executes the code with the fault, not a cached build of the code before it (compiled output or bytecode). Two mutations that give the same failure are a sign of a stale build.
