@@ -24,7 +24,7 @@ Record these decisions in the project's verification matrix or a small table. Re
 
 - **Review or setup** for a scope or repository. Inventory claims and existing evidence. For a review only, report gaps and stop. For design work follow [DECISIONS.md](DECISIONS.md). For conventional checks use the project's test workflow. For replay setup only, read [SETUP.md](SETUP.md).
 - **Implement requirements** for a document or a request for the next document. Follow [SPEC-TO-CODE.md](SPEC-TO-CODE.md) for the selected methods. Without an argument start with a review.
-- Use quint:quint-modeling and quint:quint-lang for models, and quint:quint-verification to plan verification. Read [PATTERNS.md](PATTERNS.md) and [REPLAY.md](REPLAY.md) for replay conventions only when replay is selected.
+- Use quint-modeling and quint-lang for models, and quint-verification to plan verification. Read [PATTERNS.md](PATTERNS.md) and [REPLAY.md](REPLAY.md) for replay conventions only when replay is selected.
 
 ## Project safeguards
 

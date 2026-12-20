@@ -116,6 +116,7 @@
 # Inside .config/opencode/: only config, not service.json (holds a password)
 /.config/opencode/*
 !/.config/opencode/opencode.jsonc
+!/.config/opencode/skills/
 
 # Inside .config/superfile/: only config, not the bundled themes
 /.config/superfile/*

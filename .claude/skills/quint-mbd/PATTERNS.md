@@ -13,7 +13,7 @@ For experiments use only the parts needed to answer the question. For maintained
 - When the replay reads the scenario traces of the spec, a `lastCall` variable, as [The last call](#the-last-call) shows.
 - Define guards, transitions and query results from the contract. Let `step` choose actions and inputs nondeterministically. For replay, use `any { ... }` and `nondet` so the driver can identify the choice. Link each free choice to its owner and independent evidence.
 - Write invariants from the requirement. Add temporal properties for eventual outcomes and state the fairness assumptions. Keep assumptions separate from conclusions.
-- Use `observation` for significant preconditions, orders, failures and boundary states. A reached observation alone establishes no invariant.
+- Use `observation` for significant preconditions, orders, failures and boundary states. A reached observation alone establishes no invariant. Do not use a `val` witness with `--witnesses` in place of an observation: `check.sh` counts only `observation` definitions.
 - For a data structure whose representation is itself under test, mirror relevant fields and compare to an independent abstract value. Check representation and refinement invariants. Only in that case consider observations per internal branch or field edge, such as wraparound.
 
   Make each observation false in state 0. Declare an observation that only one instance can reach, such as an overflow that needs a small bound, in the module of that instance. For a branch observation, use [Branch observations and weighted sampling](#branch-observations-and-weighted-sampling).

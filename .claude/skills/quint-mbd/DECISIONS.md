@@ -28,7 +28,7 @@ Keep the smallest domains that preserve conflicting choices and identities. Merg
 
 1. State safety and progress separately. Identify fairness and environmental premises. Exercise a successful history and witness each critical precondition. If it is unreachable, investigate vacuity. Reaching it does not prove the property.
 2. Simulate for quick feedback. Break a rule and require the intended failure, then restore it. Weaken each material environmental assumption separately, predict the effect and check it. A property that survives may need fewer assumptions. Save counterexamples and identify untested premises.
-3. Prioritise `quint verify` for consequential decisions, rare event orders or a claim requiring stronger evidence. Check the chosen policy against the property that decided it. Reduce irrelevant state first. Consider TLC for finite exploration and temporal properties, bounded symbolic checking for a fixed depth, and induction for a stronger safety claim.
+3. Use quint-verification to choose and run the verification method for each property. Check the chosen policy against the property that decided it. Reduce irrelevant state first.
 4. Record instance, assumptions, command, backend, time and result. For sampling report runs, steps and seed. For bounded checking report the bound. For exhaustive exploration name the finite instance. For proof state the exact theorem and premises. A timeout or unavailable tool leaves a gap. A step bound alone cannot establish eventual progress. Keep that claim open until checked with appropriate fairness assumptions.
 
 ## Link the model to reality
