@@ -14,6 +14,7 @@
     "mlx-community/Qwen4-35B-A3B-8bit",
     "openai-codex/gpt-6.1-sol:high",
     "TXP/mlx-community/Qwen3.8-Flash-Next-4bit:high",
+    "TXP/mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit:high",
     "openai-codex/gpt-6.1-sol"
   ],
   "deviceId": "6b06cb83-7f86-4c1f-8655-6e6d2a2c3c97",

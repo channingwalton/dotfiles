@@ -12,6 +12,9 @@
     "trust_all_worktrees": true
   },
   "agent_servers": {
+    "codex-acp": {
+      "type": "registry"
+    },
     "claude-acp": {
       "default_config_options": {
         "ultracode": false

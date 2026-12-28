@@ -291,7 +291,6 @@
     "cc-stretch@cc-stretch": true,
     "ghost-writer@synced": false,
     "pdf-viewer@synced": false,
-    "quint@quint": true,
     "clangd-lsp@claude-plugins-official": true,
     "mattpocock-skills@synced": false
   },
@@ -302,12 +301,6 @@
         "repo": "pro-vi/cc-stretch"
       },
       "autoUpdate": true
-    },
-    "quint": {
-      "source": {
-        "source": "github",
-        "repo": "quint-co/quint"
-      }
     },
     "quint-studio-local": {
       "source": {

@@ -85,6 +85,9 @@ function updates {
   _updates_heading "Unison --- SKIPPED"
 #  _updates_try $HOME/dotfiles/bin/backupUnison.sh
 
+  _updates_heading "Blood"
+  blood update
+
   if (( ${#_updates_failed} )); then
     print -u2 -- "\nupdates: ${#_updates_failed} step(s) failed:"
     print -u2 -l -- "  "${^_updates_failed}

@@ -85,6 +85,7 @@ export PATH="/Applications/OrbStack.app/Contents/MacOS/xbin:$PATH"
 
 export PATH="$HOME/.local/bin:$PATH"
 export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.blood/bin:$PATH"
 
 export PATH="/opt/homebrew/bin:$PATH"
 
